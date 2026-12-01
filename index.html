@@ -1,0 +1,3244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Form Perintah Langsir</title>
+<style>
+  :root{
+    --ink:#1a1a1a;
+    --paper:#ffffff;
+    --border:#d9d4cc;
+    --line:#000000;
+    --muted:#6b6b6b;
+    --accent:#8a1f1f;
+    --accent-soft:#f4e9e9;
+    --bg:#eef0f2;
+    --panel:#f7f8f9;
+    --warn-text:#8a5a00;
+    --mono: "JetBrains Mono", "Courier New", monospace;
+    --sans: "IBM Plex Sans", Arial, sans-serif;
+    --col-rk: 12%;
+    --col-pos: 7%;
+    --col-urut: 29%;
+    --col-ket: 30%;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--bg); font-family:var(--sans); color:var(--ink); padding:24px; }
+  .app{ max-width:1180px; margin:0 auto; }
+
+  .toolbar{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; flex-wrap:wrap; gap:10px; }
+  .toolbar h1{ font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); margin:0; font-weight:700; }
+  .toolbar .sub{ font-size:11px; color:var(--muted); margin-top:2px; max-width:560px; }
+  .btns{ display:flex; gap:8px; flex-wrap:wrap; }
+  button{ border:1px solid var(--ink); background:var(--paper); color:var(--ink); padding:7px 14px; font-size:12px; font-family:var(--sans); cursor:pointer; border-radius:3px; }
+  button.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.success{ background:#1f7a3d; border-color:#1f7a3d; color:#fff; }
+  button.ghost{ background:transparent; }
+  button.small{ padding:3px 8px; font-size:11px; }
+  button.tiny{ padding:2px 7px; font-size:9.5px; border-color:var(--muted); color:var(--muted); }
+  button:hover{ opacity:.85; }
+  button:active{ transform:translateY(1px); }
+  button:disabled{ opacity:.35; cursor:not-allowed; }
+  button:disabled:hover{ opacity:.35; }
+
+  .shift-tab-bar{ display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px; margin-bottom:0; }
+  .shift-tabs{ display:flex; gap:0; border-bottom:2px solid var(--ink); }
+  .shift-tab{ padding:8px 18px; font-size:12.5px; font-weight:700; cursor:pointer; background:var(--panel); border:1px solid var(--ink); border-bottom:none; margin-right:4px; border-radius:4px 4px 0 0; color:var(--muted); user-select:none; }
+  .shift-tab.active{ background:var(--paper); color:var(--accent); }
+  .shift-actions{ display:flex; gap:6px; padding-bottom:6px; }
+
+  /* Global format bar (kolom otomatis) */
+  .format-bar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:var(--panel); border:1px solid var(--ink); border-top:none;
+    padding:7px 12px; font-size:11px;
+  }
+  .format-bar .grp{ display:flex; align-items:center; gap:5px; }
+  .format-bar label{ color:var(--muted); }
+  .format-bar select{ font-size:11px; padding:2px 4px; border:1px solid var(--muted); border-radius:2px; }
+
+  .form-wrap{ margin-bottom:26px; }
+  /* CATATAN: TIDAK ADA page-break-before:always di sini dengan sengaja.
+     Algoritma final (fitToOnePage di JS) menggabung SEMUA form jadi
+     1 halaman -- rule page-break per form akan memaksa tiap form ke
+     halaman terpisah, bertentangan dengan tujuan itu (ini persis bug
+     yang ditemukan & dihapus di awal investigasi polos.html). */
+
+  .form-head-bar{ display:flex; justify-content:space-between; align-items:center; margin:14px 0 4px; }
+  .form-head-bar .form-label{ font-size:11.5px; font-weight:700; color:var(--accent); }
+  .form-head-bar .form-head-actions{ display:flex; gap:6px; }
+  .form-head-bar .form-del{ font-size:10.5px; padding:3px 8px; }
+  .form-head-bar .form-print{ font-size:10.5px; padding:3px 8px; }
+
+  .sheet{
+    background:var(--paper); border:1px solid var(--ink); padding:calc(20px * var(--fs)) calc(26px * var(--fs));
+    /* --fs = "font scale": faktor pengecil ukuran asli (bukan transform/zoom visual).
+       Default 1 = ukuran normal. JS (fitToOnePage) akan mengubah nilai ini
+       langsung lewat style.setProperty saat mencetak, supaya
+       font-size, line-height, dan padding benar-benar mengecil di document flow --
+       sehingga page-break dan border tabel terhitung & tergambar dengan benar
+       di semua browser (Chrome maupun Firefox), tanpa efek samping transform:scale()
+       yang bisa menghilangkan border tipis tabel akibat sub-pixel rendering. */
+    --fs: 1;
+  }
+
+  .title{ text-align:center; font-weight:700; font-size:calc(17px * var(--fs)); letter-spacing:.02em; margin:0 0 1px; }
+  .nomor{ text-align:center; font-size:calc(13px * var(--fs)); margin:0 0 calc(8px * var(--fs)); font-family:var(--mono); color:var(--accent); font-weight:600; }
+  .nomor-inline-input{
+    border:none; background:transparent; outline:none; text-align:center;
+    font-family:var(--mono); font-weight:600; color:var(--accent);
+    font-size:calc(13px * var(--fs)); padding:0; width:auto;
+    border-bottom:1px dotted var(--accent);
+  }
+  .nomor-inline-input:focus{ border-bottom:1px solid var(--accent); }
+
+  .meta{ display:grid; grid-template-columns: 110px 1fr auto 130px; gap:calc(2px * var(--fs)) 8px; font-size:calc(12.5px * var(--fs)); margin-bottom:calc(6px * var(--fs)); align-items:center; }
+  .meta label{ font-weight:700; }
+  .meta .val{ font-family:var(--mono); }
+  .meta input{ width:100%; border:none; border-bottom:1px dotted var(--muted); font-family:var(--mono); font-size:calc(12.5px * var(--fs)); padding:calc(2px * var(--fs)) 2px; background:transparent; }
+  .meta input:focus{ outline:none; border-bottom:1px solid var(--accent); }
+  .meta-right-label{ text-align:right; white-space:nowrap; }
+  .meta-right-val{ width:100%; }
+  .date-nav{ display:flex; align-items:center; gap:6px; }
+  .date-arrow{
+    border:1px solid var(--muted); background:var(--paper); color:var(--ink);
+    width:20px; height:20px; padding:0; font-size:10px; line-height:1; border-radius:3px; cursor:pointer;
+  }
+  .date-arrow:hover{ background:var(--accent-soft); border-color:var(--accent); }
+  .date-display{ font-family:var(--mono); }
+
+  table.main{ width:100%; border-collapse:collapse; font-size:calc(12px * var(--fs)); table-layout:fixed; }
+  table.main td, table.main th{ border:1px solid var(--ink); padding:calc(1px * var(--fs)) calc(6px * var(--fs)); vertical-align:middle; overflow:hidden; font-size:calc(12px * var(--fs)); line-height:1.15; }
+  table.main th{ background:var(--panel); font-weight:700; text-align:center; position:relative; line-height:1.2; }
+  .col-rk{ width:var(--col-rk); }
+  .col-pos{ width:var(--col-pos); text-align:center; }
+  .col-urut{ width:var(--col-urut); }
+  .col-ket{ width:var(--col-ket); }
+  .col-actions{ width:34px; }
+
+  .col-resizer{
+    position:absolute; right:-3px; top:0; width:6px; height:100%; cursor:col-resize; z-index:5;
+  }
+  .col-resizer:hover{ background:rgba(138,31,31,.3); }
+
+  tr.block-header td{ background:var(--accent-soft); font-weight:700; font-size:calc(12.5px * var(--fs)); }
+  .block-name-edit{
+    width:100%; min-height:calc(15px * var(--fs)); line-height:1.2; font-weight:700; font-size:calc(12.5px * var(--fs)); font-family:var(--sans);
+    padding:1px 2px; cursor:text;
+  }
+  .block-name-edit:focus{ outline:1px solid var(--accent); background:#fff; }
+  .block-name-edit:empty:before{ content: attr(data-placeholder); color:var(--muted); font-weight:400; }
+  .block-title-auto{ text-align:center; font-family:var(--mono); font-size:calc(12px * var(--fs)); }
+
+  .row-actions{ display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap; }
+  .row-actions button{ padding:2px 7px; font-size:10.5px; }
+
+  .row-menu-wrap{ position:relative; text-align:center; }
+  .row-menu-btn{ border:1px solid var(--muted); background:var(--paper); color:var(--muted); width:22px; height:20px; line-height:1; font-size:13px; padding:0; border-radius:3px; }
+  .row-menu{ position:fixed; background:#fff; border:1px solid var(--ink); box-shadow:0 3px 10px rgba(0,0,0,.18); z-index:300; min-width:160px; display:none; }
+  .row-menu.open{ display:block; }
+  .row-menu button{ display:block; width:100%; text-align:left; border:none; background:transparent; padding:7px 10px; font-size:11.5px; border-radius:0; }
+  .row-menu button:hover{ background:var(--accent-soft); }
+
+  input.cell, select.cell{ width:100%; border:none; background:transparent; font-size:calc(12px * var(--fs)); font-family:var(--sans); padding:1px 2px; line-height:1.2; }
+  input.cell:focus, select.cell:focus{ outline:1px solid var(--accent); background:#fff; }
+  .editable-cell{ width:100%; min-height:calc(13px * var(--fs)); line-height:1.2; font-size:calc(12px * var(--fs)); font-family:var(--sans); padding:1px 2px; cursor:text; white-space:pre-wrap; word-break:break-word; }
+  .editable-cell:focus{ outline:1px solid var(--accent); background:#fff; }
+  .editable-cell:empty:before{ content: attr(data-placeholder); color:var(--muted); }
+  /* Sel Rangkaian/No Kereta/Gerbong: kalau kosong (belum di-override manual), placeholder
+     menampilkan hasil hitungan otomatis LOKO+KERETA -- ini BUKAN sekadar hint, jadi tampilkan
+     sebagai teks biasa (bukan abu-abu) supaya tidak terlihat seperti field yang "belum diisi". */
+  .rk-editable:empty:before{ color:inherit; }
+
+  .auto{ color:var(--accent); font-weight:600; font-family:var(--mono); font-size:calc(11.5px * var(--fs)); }
+  .auto-line{ font-size:calc(11.5px * var(--fs)); line-height:1.4; }
+  .warn-text{ color:var(--warn-text); font-size:10.5px; }
+
+  .open-popup-row{ text-align:center; padding:10px 0; }
+  .open-popup-row .hint{ display:block; margin-top:4px; }
+
+  .footnote{ font-size:calc(11px * var(--fs)); margin-top:calc(4px * var(--fs)); line-height:1.4; }
+
+  /* .footer-block membungkus footnote + tabel tanda tangan jadi 1 kotak utuh
+     (garis kiri-kanan-atas-bawah menyatu), sesuai permintaan: kolom pergerakan
+     langsir dan tanda tangan masih satu bagian, jadi visualnya disatukan juga. */
+  .footer-block{
+    border:1px solid var(--ink); border-top:none; margin-top:0;
+  }
+  .footnote-edit{
+    width:100%; min-height:calc(13px * var(--fs)); font-family:var(--sans); text-align:center;
+    font-size:calc(11px * var(--fs)); padding:calc(3px * var(--fs)) 6px; background:transparent; cursor:text; white-space:pre-wrap;
+  }
+  .footnote-edit:focus{ outline:1px solid var(--accent); background:#fff; }
+
+  .sign-caption{ display:flex; width:100%; font-size:calc(11px * var(--fs)); font-weight:700; border-top:1px solid var(--ink); }
+  .sign-caption .cap-receive{ width:83.4%; border-right:1px solid var(--ink); padding:calc(2px * var(--fs)); background:var(--panel); text-align:center; }
+  .sign-caption .cap-order{ width:16.6%; padding:calc(2px * var(--fs)); background:var(--panel); text-align:center; }
+
+  .sign{ width:100%; border-collapse:collapse; font-size:calc(11.5px * var(--fs)); border-top:1px solid var(--ink); }
+  .sign td{ border:1px solid var(--ink); border-top:none; padding:calc(4px * var(--fs)) 8px; vertical-align:top; width:16.6%; text-align:center; }
+  .sign td:first-child{ border-left:none; }
+  .sign td:last-child{ border-right:none; }
+  .sign-blank-row td{ height:calc(26px * var(--fs)); border-bottom:none; }
+  .sign .role{ font-weight:700; text-align:center; background:var(--panel); }
+  .sign .field-label{ color:var(--muted); font-size:calc(10.5px * var(--fs)); white-space:nowrap; }
+  .sign select{ flex:1; min-width:0; font-family:var(--sans); font-size:calc(11.5px * var(--fs)); border:none; border-bottom:1px dotted var(--muted); background:transparent; padding:2px 0; }
+  .name-row{ display:flex; align-items:baseline; gap:4px; text-align:left; }
+  .name-row + .name-row{ margin-top:calc(4px * var(--fs)); }
+  .name-print-only{ display:none; flex:1; text-align:left; font-family:var(--sans); font-size:calc(11.5px * var(--fs)); }
+  .sign select:focus{ outline:none; border-bottom:1px solid var(--accent); }
+  .sign .nipp-display{ font-size:calc(11.5px * var(--fs)); padding:2px 0; }
+
+  /* ---- Combo box custom kolom nama TTD: input bebas + daftar saran ---- */
+  .ttd-combo{ position:relative; flex:1; min-width:0; }
+  .ttd-name-input{
+    width:100%; flex:1; min-width:0; font-family:var(--sans); font-size:calc(11.5px * var(--fs));
+    border:none; border-bottom:1px dotted var(--muted); background:transparent; padding:2px 0;
+  }
+  .ttd-name-input:focus{ outline:none; border-bottom:1px solid var(--accent); }
+  .ttd-suggest-list{
+    display:none; position:absolute; left:0; top:100%; z-index:50; min-width:180px; max-width:260px;
+    background:#fff; border:1px solid var(--ink); box-shadow:0 4px 12px rgba(0,0,0,.18);
+    max-height:200px; overflow-y:auto; text-align:left;
+  }
+  .ttd-suggest-list.open{ display:block; }
+  .ttd-suggest-item{
+    padding:5px 9px; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; gap:8px;
+    white-space:nowrap;
+  }
+  .ttd-suggest-item:hover{ background:var(--accent-soft); }
+  .ttd-suggest-nipp{ font-family:var(--mono); color:var(--muted); font-size:11px; }
+
+  .hint{ font-size:10.5px; color:var(--muted); }
+
+
+  .add-form-row{ text-align:center; margin-top:18px; }
+
+  /* ---- Modal draggable ---- */
+  .modal-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.15); display:none; z-index:100; }
+  .modal-overlay.open{ display:block; }
+  .modal-box{
+    position:fixed; top:90px; left:50%; transform:translateX(-50%); width:560px; max-width:92vw;
+    background:#fff; border:1px solid var(--ink); box-shadow:0 8px 30px rgba(0,0,0,.3); z-index:101;
+    display:none; border-radius:4px; overflow:hidden;
+  }
+  .modal-box.open{ display:block; }
+  .modal-head{ background:var(--accent); color:#fff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; cursor:move; user-select:none; font-size:12.5px; font-weight:700; }
+  .modal-head .close-btn{ background:transparent; border:none; color:#fff; font-size:16px; cursor:pointer; padding:0 4px; line-height:1; }
+  .modal-body{ padding:12px; }
+  .modal-body .hint{ display:block; margin-bottom:6px; }
+  .modal-body textarea{ width:100%; min-height:220px; border:1px solid var(--muted); background:#fdfdfd; font-family:var(--mono); font-size:12px; padding:8px; resize:vertical; border-radius:3px; }
+  .modal-body textarea:focus{ outline:1px solid var(--accent); }
+  .modal-foot{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid #ddd; flex-wrap:wrap; }
+  .posawal-inline{ display:flex; align-items:center; gap:6px; font-size:11px; }
+  .posawal-inline input{ width:80px; font-family:var(--mono); font-size:11.5px; padding:3px 5px; border:1px solid var(--muted); border-radius:2px; }
+
+  /* PENTING -- @page margin:0 (bukan 10mm langsung) untuk mencegah
+     browser menyisipkan header/footer cetak bawaannya sendiri (judul
+     halaman/URL, tanggal, nomor halaman) yang memakai ruang margin
+     itu terlepas dari isi konten kita -- ini ditemukan sebagai sumber
+     "selalu luber sedikit, konstan, berapa pun jumlah baris" di
+     investigasi awal polos.html. Margin visual yang diinginkan (9mm)
+     dipindah jadi padding pada #formsContainer (lihat @media print
+     di bawah) -- elemen biasa, bukan @page, sehingga browser tidak
+     menganggapnya sebagai "ruang kosong miliknya". */
+  @page{ size: A4 portrait; margin: 0; }
+
+  @media print{
+    body{ background:#fff; padding:0; margin:0; }
+    .app{ max-width:none !important; margin:0 !important; }
+    #formsContainer{ padding:9mm; box-sizing:border-box; }
+    .toolbar, .shift-tab-bar, .format-bar, .form-head-bar{ display:none !important; }
+    .sheet{ border:none; padding:calc(20px * var(--fs)) calc(26px * var(--fs)); }
+    .form-wrap{ margin:0 !important; }
+    .row-actions, .open-popup-row, .row-menu-wrap, .add-form-row, table.main tfoot{ display:none !important; }
+    .col-actions{ display:none !important; }
+    .date-arrow{ display:none !important; }
+    input.cell, select.cell{ border:none !important; outline:none !important; }
+    .meta input{ border-bottom:none; }
+    .nomor-inline-input{ border-bottom:none; }
+    .footnote-edit{ border:none; }
+    .modal-overlay, .modal-box{ display:none !important; }
+    .editable-cell:focus, .block-name-edit:focus{ outline:none !important; background:transparent !important; }
+    .ttd-combo{ display:none !important; }
+    .name-print-only{ display:inline !important; }
+
+    /* PENTING -- lihat komentar lengkap di applyColWidths() (JS):
+       .col-actions dihilangkan total dari DOM di atas, sisa 15% lebar
+       tabel yang dulu "milik" kolom itu TIDAK otomatis dibagi ulang ke
+       kolom data oleh table-layout:fixed -- itu jadi lubang kosong,
+       membuat semua kolom data 15% lebih sempit dari pengaturan
+       manual user. Override ini memakai --col-*-print (sudah
+       dinormalisasi ke 100% dengan rasio identik) HANYA saat print. */
+    .col-rk{ width:var(--col-rk-print) !important; }
+    .col-pos{ width:var(--col-pos-print) !important; }
+    .col-urut{ width:var(--col-urut-print) !important; }
+    .col-ket{ width:var(--col-ket-print) !important; }
+
+    /* Placeholder NATIF <input> (mis. "Jam Mulai" placeholder="contoh:
+       15.00") -- mekanismenya beda dari .editable-cell:empty:before.
+       ::placeholder browser umumnya tetap dicetak walau value kosong,
+       harus disembunyikan eksplisit. */
+    input.cell::placeholder{
+      color:transparent !important;
+      opacity:0 !important;
+    }
+  }
+
+  @media screen and (max-width:720px){
+    .meta{ grid-template-columns: 90px 1fr; }
+    table.main{ font-size:10.5px; }
+    .modal-box{ width:94vw; }
+  }
+
+  /* ================= TAB: INPUT PEGAWAI ================= */
+  .shift-tab.tab-pegawai{ border-color:var(--accent); }
+  .shift-tab.tab-pegawai.active{ background:var(--accent); color:#fff; }
+  .shift-tab.tab-wesel{ border-color:var(--accent); }
+  .shift-tab.tab-wesel.active{ background:var(--accent); color:#fff; }
+
+  .tab-left{ display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+  .home-btn{
+    display:inline-flex; align-items:center; gap:6px; margin-bottom:6px;
+    padding:6px 12px; font-size:12px; font-weight:700; text-decoration:none;
+    color:var(--ink); background:var(--paper); border:1px solid var(--ink); border-radius:3px;
+  }
+  .home-btn:hover{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+
+  /* ================= TAB: INPUT WESEL ================= */
+  .wsl-wrap{ max-width:1040px; margin:0 auto; padding-top:14px; }
+  .wsl-wrap h2.wsl-title{ font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); margin:0 0 2px; }
+  .wsl-wrap .wsl-sub{ font-size:11.5px; color:var(--muted); margin-bottom:14px; line-height:1.55; max-width:760px; }
+  .wsl-card{ background:#fff; border:1px solid var(--ink); border-radius:6px; padding:14px 16px; margin-bottom:16px; }
+  .wsl-card h3{ font-size:12.5px; font-weight:700; margin:0 0 4px; text-transform:uppercase; letter-spacing:.04em; color:var(--accent); }
+  .wsl-card .wsl-hint{ color:var(--muted); font-size:11.5px; margin:0 0 12px; line-height:1.55; }
+  .wsl-card code{ background:var(--panel); padding:1px 5px; border-radius:3px; font-family:var(--mono); }
+  .wsl-grid{ display:grid; grid-template-columns: 1fr 160px 200px; gap:12px; align-items:end; }
+  @media (max-width:720px){ .wsl-grid{ grid-template-columns:1fr; } }
+  .wsl-lbl{ display:block; font-size:11px; color:var(--muted); margin-bottom:4px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .wsl-wrap input[type="text"], .wsl-wrap textarea{
+    width:100%; border:1px solid var(--border); border-radius:5px; padding:7px 9px;
+    font-size:13px; font-family:var(--sans); background:var(--panel); color:var(--ink);
+  }
+  .wsl-wrap input:focus, .wsl-wrap textarea:focus{ outline:none; border-color:var(--accent); background:#fff; }
+  .wsl-wrap textarea{ font-family:var(--mono); font-size:12px; line-height:1.5; resize:vertical; }
+  .wsl-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  .wsl-row .wsl-spacer{ flex:1; }
+  .wsl-search{ display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  .wsl-search input{ flex:1; min-width:180px; }
+  .wsl-count{ font-family:var(--mono); font-size:11.5px; color:var(--muted); }
+  .wsl-table-scroll{ max-height:520px; overflow:auto; border:1px solid var(--border); border-radius:5px; }
+  table.wsl-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.wsl-table th{
+    position:sticky; top:0; background:var(--panel); z-index:1; text-align:left;
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted);
+    padding:7px 8px; border-bottom:2px solid var(--ink);
+  }
+  table.wsl-table td{ border-bottom:1px solid var(--border); padding:3px 5px; }
+  table.wsl-table td.wsl-no{ width:34px; color:var(--muted); font-family:var(--mono); font-size:11px; text-align:right; padding-right:8px; }
+  table.wsl-table input{ border:1px solid transparent; background:transparent; padding:5px 6px; font-family:var(--mono); font-size:12px; border-radius:3px; width:100%; }
+  table.wsl-table input:hover{ border-color:var(--border); }
+  table.wsl-table input:focus{ border-color:var(--accent); background:#fff; outline:none; }
+  table.wsl-table tr.wsl-dup td{ background:#fbf1d9; }
+  table.wsl-table tr.wsl-empty td{ background:var(--accent-soft); }
+  table.wsl-table td.wsl-del{ width:34px; text-align:center; }
+  .wsl-del-btn{ padding:1px 7px; font-size:12px; line-height:1.3; border-color:var(--muted); color:var(--muted); }
+  .wsl-del-btn:hover{ border-color:var(--accent); color:var(--accent); }
+  .wsl-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; }
+  .wsl-chip{ font-family:var(--mono); font-size:11px; padding:2px 8px; border-radius:10px; background:var(--accent-soft); color:var(--accent); font-weight:700; }
+  .wsl-note{ font-size:11px; color:var(--muted); margin-top:8px; }
+  .wsl-status{ font-size:11.5px; color:var(--muted); }
+  .wsl-toast-stack{ position:fixed; bottom:18px; right:18px; display:flex; flex-direction:column; gap:8px; z-index:600; }
+  .wsl-toast{ padding:10px 16px; border-radius:6px; font-size:13px; color:#fff; max-width:340px; box-shadow:0 4px 14px rgba(0,0,0,.2); background:#1a1a1a; }
+  .wsl-toast.success{ background:#1f7a3d; }
+  .wsl-toast.error{ background:#8a1f1f; }
+
+  .pegawai-wrap{ max-width:980px; margin:0 auto; }
+  .pegawai-wrap code{ background:var(--panel); padding:1px 5px; border-radius:3px; font-family:var(--mono); }
+
+  .pg-status-bar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    border:1px solid var(--border); border-radius:6px; padding:10px 14px; margin-bottom:18px;
+    font-size:12.5px; background:#fff;
+  }
+  .pg-status-dot{ width:8px; height:8px; border-radius:50%; background:var(--muted); flex-shrink:0; }
+  .pg-status-dot.connected{ background:#2f6b3e; }
+  .pg-status-dot.error{ background:var(--accent); }
+  .pg-status-bar .pg-status-msg{ flex:1; min-width:200px; }
+  .pg-linklike{
+    background:none; border:none; color:var(--accent); text-decoration:underline;
+    cursor:pointer; font-size:12.5px; padding:0; font-family:inherit;
+  }
+
+  .pg-card{
+    background:#fff; border:1px solid var(--border); border-radius:8px;
+    padding:18px 20px; margin-bottom:18px;
+  }
+  .pg-card h2{
+    font-size:14px; font-weight:700; margin:0 0 4px; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--accent);
+  }
+  .pg-collapsible-head{ cursor:pointer; user-select:none; display:flex; align-items:center; gap:6px; }
+  .pg-collapsible-head:hover{ opacity:.8; }
+  .pg-collapse-arrow{ display:inline-block; font-size:11px; width:12px; }
+  .pg-hint{ color:var(--muted); font-size:12px; margin:0 0 14px; line-height:1.5; }
+
+  .pg-token-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pg-token-row input{ flex:1; min-width:220px; }
+
+  .pg-field-label{ display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+
+  .pegawai-wrap input[type="text"], .pegawai-wrap input[type="password"], .pegawai-wrap select, .pegawai-wrap textarea{
+    width:100%; border:1px solid var(--border); border-radius:5px; padding:8px 10px;
+    font-size:13.5px; font-family:var(--sans); background:var(--paper); color:var(--ink);
+  }
+  .pegawai-wrap input:focus, .pegawai-wrap select:focus, .pegawai-wrap textarea:focus{
+    outline:none; border-color:var(--accent);
+  }
+  .pegawai-wrap textarea{ font-family:var(--mono); font-size:12.5px; line-height:1.5; resize:vertical; }
+
+  .pg-form-grid{ display:grid; grid-template-columns: 140px 1fr 200px auto; gap:10px; align-items:end; }
+  @media screen and (max-width:720px){ .pg-form-grid{ grid-template-columns: 1fr 1fr; } }
+
+  .pg-jabatan-row{ display:flex; gap:6px; }
+  .pg-jabatan-row select{ flex:1; }
+
+  .pegawai-wrap button{
+    font-family:var(--sans); font-size:13px; font-weight:600; cursor:pointer;
+    border-radius:5px; border:1px solid var(--ink); background:var(--ink); color:#fff;
+    padding:8px 14px; line-height:1.2; transition:opacity .15s;
+  }
+  .pegawai-wrap button:hover{ opacity:.85; }
+  .pegawai-wrap button:disabled{ opacity:.4; cursor:not-allowed; }
+  .pegawai-wrap button.pg-ghost{ background:transparent; color:var(--ink); border:1px solid var(--border); }
+  .pegawai-wrap button.pg-danger{ background:var(--accent); border-color:var(--accent); }
+  .pegawai-wrap button.pg-success{ background:#2f6b3e; border-color:#2f6b3e; }
+  .pegawai-wrap button.pg-small{ padding:5px 9px; font-size:11.5px; }
+
+  .pg-actions-row{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+
+  table.pg-data{ width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  table.pg-data th, table.pg-data td{ border-bottom:1px solid var(--border); padding:7px 8px; text-align:left; }
+  table.pg-data th{
+    font-size:11px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted);
+    font-weight:600; border-bottom:2px solid var(--ink);
+  }
+  table.pg-data td.pg-nipp{ font-family:var(--mono); white-space:nowrap; }
+  table.pg-data tr:hover td{ background:var(--accent-soft); }
+  table.pg-data td.pg-col-actions{ text-align:right; white-space:nowrap; }
+
+  .pg-empty-state{ color:var(--muted); font-size:13px; text-align:center; padding:30px 0; }
+
+  .pg-badge{
+    display:inline-block; font-size:10.5px; font-weight:700; padding:2px 7px;
+    border-radius:10px; background:var(--accent-soft); color:var(--accent);
+    font-family:var(--mono); letter-spacing:.02em;
+  }
+
+  .pg-toast-stack{ position:fixed; bottom:18px; right:18px; display:flex; flex-direction:column; gap:8px; z-index:500; }
+  .pg-toast{
+    background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-size:13px;
+    box-shadow:0 4px 14px rgba(0,0,0,.2); max-width:320px;
+  }
+  .pg-toast.error{ background:var(--accent); }
+  .pg-toast.success{ background:#2f6b3e; }
+
+  .pg-count-pill{ font-family:var(--mono); color:var(--muted); font-size:12px; }
+
+  .pg-search-row{ display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .pg-search-row input{ flex:1; min-width:160px; }
+  .pg-search-row select{ width:auto; min-width:140px; }
+
+  .pg-help summary{ cursor:pointer; font-size:12.5px; color:var(--accent); font-weight:600; }
+  .pg-help{ margin-top:10px; }
+  .pg-help .pg-help-body{ font-size:12px; color:var(--muted); line-height:1.6; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="shift-tab-bar">
+    <div class="tab-left">
+      <a class="home-btn" id="btnHome" href="https://catkaujungtimur.github.io/home/" title="Kembali ke halaman utama">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+        <span>Home</span>
+      </a>
+      <div class="shift-tabs" id="shiftTabs"></div>
+    </div>
+    <div class="shift-actions" id="shiftActionsNormal">
+      <button id="btnReset" class="ghost small">Reset shift ini</button>
+    </div>
+  </div>
+
+  <div id="formLangsirUi">
+    <div class="toolbar">
+      <div>
+        <h1>Form Perintah Langsir &mdash; Generator</h1>
+        <div class="sub">Klik "Edit Keterangan" untuk paste massal dari simulator. Blok teks manual (nama rangkaian, keterangan, catatan kaki) untuk ubah font/ukuran. Geser tepi kolom header untuk atur lebar.</div>
+      </div>
+      <div class="btns">
+        <button id="btnUndo" class="small ghost" title="Urungkan (Ctrl+Z)" disabled>&#8630; Undo</button>
+        <button id="btnRedo" class="small ghost" title="Ulangi (Ctrl+Y)" disabled>&#8631; Redo</button>
+        <button id="btnPrint" class="primary">Cetak / Simpan PDF</button>
+        <button id="btnExportShift" class="tiny ghost">Export</button>
+        <button id="btnImportShift" class="tiny ghost">Import</button>
+        <input type="file" id="fileImport" accept=".json" style="display:none">
+      </div>
+    </div>
+
+    <div class="format-bar">
+      <div class="grp">
+        <label>Font kolom otomatis (LOKO &amp; Urutan Pergerakan):</label>
+        <select id="globalFontFamily">
+          <option value="'JetBrains Mono','Courier New',monospace">Monospace</option>
+          <option value="'IBM Plex Sans',Arial,sans-serif">Sans</option>
+          <option value="Georgia,serif">Serif</option>
+        </select>
+      </div>
+      <div class="grp">
+        <button id="btnResetColWidths" class="ghost small">Reset Lebar Kolom</button>
+      </div>
+    </div>
+
+    <div id="formsContainer"></div>
+
+    <div class="add-form-row">
+      <button id="btnAddForm" class="primary">+ Tambah Form Langsir</button>
+      <div class="hint">Membuat form baru (nomor surat, jam, rangkaian, tanda tangan terpisah) dalam shift yang sama. Saat dicetak, semua form digabung dalam 1 halaman (ukuran otomatis menyesuaikan) -- gunakan tombol "Print Form Ini Saja" di tiap form kalau ingin mencetak satu form per halaman terpisah.</div>
+    </div>
+  </div>
+
+  <div id="pegawaiPanel" style="display:none;"></div>
+  <div id="weselPanel" style="display:none;"></div>
+  <datalist id="weselPosList"></datalist>
+</div>
+
+
+<!-- ===== Modal popup Edit Keterangan (draggable) ===== -->
+<div class="modal-overlay" id="modalOverlay"></div>
+<div class="modal-box" id="modalBox">
+  <div class="modal-head" id="modalHead">
+    <span id="modalTitle">Edit Keterangan</span>
+    <button class="close-btn" id="modalClose">&times;</button>
+  </div>
+  <div class="modal-body">
+    <span class="hint">Format per baris: <code>LABEL: teks</code> (contoh <code>C1: AMBIL 9 KRT EX 279</code>), atau cukup <code>LABEL</code> kalau loko cuma lewat tanpa ambil/lepas.</span>
+    <textarea id="modalTextarea" placeholder="contoh:&#10;C1: AMBIL 9 KRT EX 279&#10;J.II:&#10;J.III: LEPAS SEMUA"></textarea>
+  </div>
+  <div class="modal-foot">
+    <div class="posawal-inline">
+      <label for="modalPosAwal">Posisi awal pertama:</label>
+      <input id="modalPosAwal" placeholder="DL">
+    </div>
+    <button id="modalApply" class="primary">Terapkan ke Tabel</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   DATA — silakan diedit sesuai kebutuhan stasiun/emplasemen
+   ========================================================= */
+
+const DEFAULT_RUTE = [
+["D1","D2","D1-J.I-D2","28A,11A,12,10,9"],
+["D1","C1","D1-J.I-C1","28A,11A,12,10,9,11B"],
+["D1","C2","D1-J.I-C2","28A,11A,12,10,9,11B"],
+["D1","DL","D1-DL","28A,11A,12,30A"],
+["D1","J.I","D1-J.I","28A,11A,12,10,9"],
+["D1","J.II","D1-J.II","28A,11A,12,10,9,7"],
+["D2","D1","D2-J.I-D1","28A,11A,12,10,9"],
+["D2","C1","D2-J.I-C1","28A,11A,12,10,9,11B"],
+["D2","C2","D2-J.I-C2","28A,11A,12,10,9,11B"],
+["D2","DL","D2-DL","28A,11A,12,30A"],
+["D2","J.I","D2-J.I","28A,11A,12,10,9"],
+["D2","J.II","D2-J.II","28A,11A,12,10,9,7"],
+["C1","D1","C1-J.I-D1","11B,11A,12,10,9,28A"],
+["C1","D2","C1-J.I-D2","11B,11A,12,10,9,28A"],
+["C1","C2","C1-J.I-C2","11B,11A,12,10,9"],
+["C1","DL","C1-DL","11B,11A,12,30A"],
+["C1","J.I","C1-J.I","11B,11A,12,10,9"],
+["C1","J.II","C1-J.II","11B,11A,12,10,9,7"],
+["C2","D1","C2-J.I-D1","11B,11A,12,10,9,28A"],
+["C2","D2","C2-J.I-D2","11B,11A,12,10,9,28A"],
+["C2","C1","C2-J.I-C1","11B,11A,12,10,9"],
+["C2","DL","C2-DL","11B,11A,12,30A"],
+["C2","J.I","C2-J.I","11B,11A,12,10,9"],
+["C2","J.II","C2-J.II","11B,11A,12,10,9,7"],
+["J.I","C1","J.I-C1","9,10,12,11A,11B"],
+["J.I","C2","J.I-C2","9,10,12,11A,11B"],
+["J.I","D1","J.I-D1","W,9,10,12,11A,28A"],
+["J.I","D2","J.I-D2","W,9,10,12,11A,28A"],
+["J.I","DL","J.I-DL","9,10,12,11A,11B,30A"],
+["J.I","J.II","J.I-AGO-J.II","4,2,1"],
+["J.I","J.III","J.I-AGO-J.III","4,2,1,3"],
+["J.I","J.IV","J.I-AGO-J.IV","4,2,1,3,5"],
+["J.I","J.V","J.I-AGO-J.V","4,2,1,3,5,5A,6"],
+["J.I","J.VI","J.I-AGO-J.VI","4,2,1,3,5,5A,6"],
+["J.I","JB","J.I-AGO-JB","4,2,1"],
+["J.II","C1","J.II-C1","7,9,10,12,11A,11B"],
+["J.II","C2","J.II-C2","7,9,10,12,11A,11B"],
+["J.II","D1","J.II-D1","7,9,10,12,11A,28A"],
+["J.II","D2","J.II-D2","7,9,10,12,11A,28A"],
+["J.II","DL","J.II-DL","7,9,10,12,11A,11B,30A"],
+["J.II","J.I","J.II-AGO-J.I","2,1,4"],
+["J.II","J.III","J.II-AGO-J.III","2,1,3"],
+["J.II","J.IV","J.II-AGO-J.IV","2,1,3,5"],
+["J.II","J.V","J.II-AGO-J.V","2,1,3,5,5A,6"],
+["J.II","J.VI","J.II-AGO-J.VI","2,1,3,5,5A,6"],
+["J.II","L4","J.II-L4","7,8,11,13,15"],
+["J.II","JB","J.II-AGO-JB","2,1,4"],
+["J.III","J.I","J.III-AGO-J.I","3,1,2,4"],
+["J.III","J.II","J.III-AGO-J.II","3,1,2"],
+["J.III","J.IV","J.III-AGO-J.IV","3,1,5"],
+["J.III","J.V","J.III-AGO-J.V","3,1,5,5A,6"],
+["J.III","J.VI","J.III-AGO-J.VI","3,1,5,5A,6"],
+["J.III","L4","J.III-L4","11,13,15"],
+["J.IV","J.I","J.IV-AGO-J.I","5,3,1,2,4"],
+["J.IV","J.II","J.IV-AGO-J.II","5,3,1,2"],
+["J.IV","J.III","J.IV-AGO-J.III","5,3,1"],
+["J.IV","J.V","J.IV-AGO-J.V","5,3,1,5A,6"],
+["J.IV","J.VI","J.IV-AGO-J.VI","5,3,1,5A,6"],
+["J.IV","L4","J.IV-L4","13,15"],
+["J.V","J.I","J.V-AGO-J.I","4,2,1,3,5,5A,6"],
+["J.V","J.II","J.V-AGO-J.II","6,5A,5,3,1,2"],
+["J.V","J.III","J.V-AGO-J.III","6,5A,5,3,1"],
+["J.V","J.IV","J.V-AGO-J.IV","6,5A,5,3,1"],
+["J.V","J.VI","J.V-AGO-J.VI","6,5A,5,3,1"],
+["J.V","JP","J.V-JP","16,17"],
+["J.VI","J.BONGKAR","J.VI-AGO-J.B","6,5A,5,3,1,2,4"],
+["J.VI","J.I","J.VI-AGO-J.I","6,5A,5,3,1,2,4"],
+["J.VI","J.II","J.VI-AGO-J.II","6,5A,5,3,1,2"],
+["J.VI","J.III","J.VI-AGO-J.III","6,5A,5,3,1"],
+["J.VI","J.IV","J.VI-AGO-J.IV","6,5A,5,3,1"],
+["J.VI","J.V","J.VI-AGO-J.V","6,5A,5,3,1"],
+["DL","C1","DL-C1","30A,12,11A,11B"],
+["DL","C2","DL-C2","30A,12,11A,11B"],
+["DL","D1","DL-D1","30A,12,11A,28A"],
+["DL","D2","DL-D2","30A,12,11A,28A"],
+["DL","J.I","DL-J.I","30A,12,11A,11B,10,9"],
+["DL","J.II","DL-J.II","30A,12,11A,11B,10,9,7"],
+["L4","J.II","L4-J.II","15,13,11,8,7"],
+["L4","J.III","L4-J.III","15,13,11"],
+["L4","J.IV","L4-J.IV","15,13"],
+["JP","J.II","JP-J.II","17,16,15,13,11,8,7"],
+["JP","J.III","JP-J.III","17,16,15,13,11"],
+["JP","J.IV","JP-J.IV","17,16,15,13"],
+["JP","J.V","JP-J.V","17,16"],
+["JB","J.I","JB-AGO-J.I","4,2,1"],
+["J.II","JP","J.II-JP","7,8,11,13,15,16,17"],
+];
+
+// TTD: { NAMA: NIPP }. Sumber utamanya adalah data.json di repo GitHub (lihat loadTTDFromGithub()),
+// supaya daftar nama/NIPP tidak perlu di-hardcode di sini dan bisa dikelola lewat halaman
+// input terpisah. Daftar di bawah ini cuma FALLBACK kalau koneksi ke GitHub gagal (offline dll).
+const TTD_FALLBACK = {
+  "ALIF SO": "53643",
+  "IBRA": "53617",
+  "TEGUH": "69478",
+  "HELMI": "56549",
+  "A FADLI": "53595",
+};
+let TTD = { ...TTD_FALLBACK };
+const TTD_DATA_URL = "https://catkaujungtimur.github.io/inputpegawai/data.json";
+
+const DEFAULT_FOOTNOTE =
+`"KEC LANGSIR MAX 30 KM/JAM" (LANGSIR MELEWATI PERON/DI JALUR PUTAR/DI JALUR BONGKAR MAX 5 KM/JAM)
+NB : W (Wesel Yang Dilalui), DL (Dipo Loko), D1 (Dipo 1), D2 (Dipo 2), C1 (Cuci 1), C2 (Cuci 2), L2 (Luncur 2), L4 (Luncur 4), JP (Jalur Putar), JB (Jalur Bongkar)`;
+
+/* =========================================================
+   PENGATURAN WESEL (diedit lewat tab "Input Wesel")
+   Default = pengaturan Ketapang yang dipakai selama ini.
+   ========================================================= */
+const WESEL_KEY = "wesel_settings_v1";
+function defaultWeselSettings(){
+  return {
+    emplasemen: "KETAPANG",
+    kodeStasiun: "KTG",
+    posisiAwalDefault: "DL",
+    footnote: DEFAULT_FOOTNOTE,
+    rute: DEFAULT_RUTE.map(r => r.slice())
+  };
+}
+let WESEL = defaultWeselSettings();
+function normalizeWeselSettings(raw){
+  const d = defaultWeselSettings();
+  if(!raw || !Array.isArray(raw.rute)) return null;
+  const rute = raw.rute
+    .filter(r => Array.isArray(r) && r.length >= 2)
+    .map(r => [String(r[0]||"").trim(), String(r[1]||"").trim(), String(r[2]||"").trim(), String(r[3]||"").trim()]);
+  return {
+    emplasemen: String(raw.emplasemen || d.emplasemen).trim(),
+    kodeStasiun: String(raw.kodeStasiun || d.kodeStasiun).trim(),
+    posisiAwalDefault: String(raw.posisiAwalDefault ?? d.posisiAwalDefault).trim(),
+    footnote: typeof raw.footnote === "string" && raw.footnote.trim() ? raw.footnote : d.footnote,
+    rute
+  };
+}
+function loadWeselSettings(){
+  try{
+    const raw = localStorage.getItem(WESEL_KEY);
+    if(raw){
+      const norm = normalizeWeselSettings(JSON.parse(raw));
+      if(norm) WESEL = norm;
+    }
+  }catch(e){}
+  rebuildRuteIndex();
+}
+function saveWeselLocal(){
+  try{ localStorage.setItem(WESEL_KEY, JSON.stringify(WESEL)); }catch(e){}
+}
+
+/* ========================================================= */
+
+const ROLES = ["PLR 1","PLR 2","PLR DIPO","MASINIS/ASMAS","SCHOWING","PPKA"];
+const STORAGE_KEY = "perintah_langsir_state_v4";
+const SHIFTS = [
+  {id:"malam", label:"Dinas Malam"},
+  {id:"siang", label:"Dinas Siang"},
+  {id:"pagi",  label:"Dinas Pagi"},
+];
+// Tab "Input Pegawai" bukan shift sungguhan (tidak punya forms/blocks) -- ini cuma
+// mode tampilan terpisah untuk mengelola data nama/NIPP/jabatan yang dipakai di kolom
+// tanda tangan. Ditaruh di array sendiri supaya tidak ikut logika shiftState/forms.
+const SPECIAL_TAB = {id:"pegawai", label:"Input Pegawai"};
+const WESEL_TAB = {id:"wesel", label:"Input Wesel"};
+function isSpecialTab(id){ return id === SPECIAL_TAB.id || id === WESEL_TAB.id; }
+
+function emptyFormState(){
+  return {
+    inpEmplasemen: WESEL.emplasemen,
+    inpJamMulai: "",
+    inpJamSelesai: "",
+    inpNomorAwal: "",
+    inpKodeKtg: WESEL.kodeStasiun,
+    dateOffsetDays: 0,
+    blocks: [ { name: "RANGKAIAN", posisiAwalPertama: WESEL.posisiAwalDefault, rows: [] } ],
+    footnote: WESEL.footnote
+  };
+}
+function emptyShiftState(){
+  return { forms: [ emptyFormState() ], signatures: {} };
+}
+
+let allShifts = {};
+let activeShift = "malam";
+let shiftState = null; // alias allShifts[activeShift] => { forms: [...] }
+
+let globalFormat = { fontFamily: "'JetBrains Mono','Courier New',monospace" };
+let colWidths = { rk:12, pos:7, urut:29, ket:30 }; // persen
+
+// ---- Undo/Redo ----
+let history = [];
+let historyIndex = -1;
+const MAX_HISTORY = 60;
+let isRestoringHistory = false; // flag supaya restore tidak ikut ke-push lagi ke history
+let debounceTimer = null;
+
+function pushHistory(){
+  if(isRestoringHistory) return;
+  const snapshot = JSON.stringify({ activeShift, allShifts });
+  // hindari duplikat berurutan (kalau tidak ada perubahan nyata)
+  if(history[historyIndex] === snapshot) return;
+  history = history.slice(0, historyIndex+1);
+  history.push(snapshot);
+  if(history.length > MAX_HISTORY) history.shift();
+  historyIndex = history.length - 1;
+  updateUndoRedoButtons();
+}
+function pushHistoryDebounced(){
+  if(isRestoringHistory) return;
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(()=>{ pushHistory(); }, 500);
+}
+function flushPendingHistory(){
+  if(debounceTimer){
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+    pushHistory();
+  }
+}
+function doUndo(){
+  flushPendingHistory();
+  if(historyIndex <= 0) return;
+  historyIndex--;
+  restoreFromHistory(history[historyIndex]);
+}
+function doRedo(){
+  flushPendingHistory();
+  if(historyIndex >= history.length-1) return;
+  historyIndex++;
+  restoreFromHistory(history[historyIndex]);
+}
+function restoreFromHistory(snapshotStr){
+  try{
+    const parsed = JSON.parse(snapshotStr);
+    isRestoringHistory = true;
+    activeShift = isSpecialTab(parsed.activeShift) ? "malam" : parsed.activeShift;
+    allShifts = parsed.allShifts;
+    shiftState = allShifts[activeShift];
+    render();
+    isRestoringHistory = false;
+    updateUndoRedoButtons();
+  }catch(e){
+    isRestoringHistory = false;
+  }
+}
+function updateUndoRedoButtons(){
+  const btnUndo = document.getElementById("btnUndo");
+  const btnRedo = document.getElementById("btnRedo");
+  if(btnUndo) btnUndo.disabled = historyIndex <= 0;
+  if(btnRedo) btnRedo.disabled = historyIndex >= history.length-1;
+}
+
+let modalCtx = { formIndex: null, blockIndex: null };
+
+let RUTE_INDEX = {};
+function rebuildRuteIndex(){
+  const idx = {};
+  WESEL.rute.forEach(([a,b,urut,wesel])=>{
+    if(a && b) idx[a.trim()+"|"+b.trim()] = {urut, wesel};
+  });
+  RUTE_INDEX = idx;
+}
+rebuildRuteIndex();
+function lookupRute(posAwal, posAkhir){
+  if(!posAwal || !posAkhir) return null;
+  return RUTE_INDEX[posAwal.trim()+"|"+posAkhir.trim()] || null;
+}
+
+function formatHariTanggal(offsetDays){
+  const hariNames = ["MINGGU","SENIN","SELASA","RABU","KAMIS","JUMAT","SABTU"];
+  const d = new Date();
+  d.setDate(d.getDate() + (offsetDays || 0));
+  const dd = String(d.getDate()).padStart(2,"0");
+  const mm = String(d.getMonth()+1).padStart(2,"0");
+  return `${hariNames[d.getDay()]}/${dd}-${mm}-${d.getFullYear()}`;
+}
+
+function romawiBulan(m){
+  return ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"][m];
+}
+
+// Mengikuti tanggal yang dipilih di form (dateOffsetDays), BUKAN tanggal hari ini saat
+// dibuka -- supaya bulan/tahun di nomor surat selalu sinkron dengan field Hari/Tanggal.
+function romawiBulanTahunForOffset(offsetDays){
+  const d = new Date();
+  d.setDate(d.getDate() + (offsetDays || 0));
+  return { romawi: romawiBulan(d.getMonth()), tahun: d.getFullYear() };
+}
+
+// ---- rows <-> text ----
+// CATATAN STRUKTUR (revisi): row.ket sekarang menyimpan TEKS LENGKAP "LABEL: teks" (apa adanya, termasuk label & titik dua).
+// Posisi Akhir (row.posAkhir) DITURUNKAN dari row.ket lewat extractLabelFromKet().
+// Kalau row.ket tidak punya format "LABEL:", posisi akhir baris itu dikosongkan otomatis.
+function extractLabelFromKet(ketFull){
+  const s = String(ketFull || "");
+  const colonIdx = s.indexOf(":");
+  if(colonIdx === -1) return "";
+  return s.slice(0, colonIdx).trim();
+}
+function extractTextAfterLabel(ketFull){
+  const s = String(ketFull || "");
+  const colonIdx = s.indexOf(":");
+  if(colonIdx === -1) return s.trim();
+  return s.slice(colonIdx+1).trim();
+}
+
+function rowsToText(rows){
+  return rows.map(r => r.ket || "").join("\n");
+}
+function textToRows(text, posisiAwalPertama){
+  const lines = String(text||"").split("\n").map(l=>l.trim()).filter(l=>l.length>0);
+  const rows = [];
+  let prevPos = posisiAwalPertama || "";
+  lines.forEach(line=>{
+    const label = extractLabelFromKet(line);
+    rows.push({ posAwal: prevPos, posAkhir: label, ket: line, rkOverride: "" });
+    prevPos = label;
+  });
+  return rows;
+}
+function recomputeChain(rows, posisiAwalPertama){
+  let prev = posisiAwalPertama || "";
+  rows.forEach(r=>{ r.posAwal = prev; prev = r.posAkhir; });
+  return rows;
+}
+
+function parseLokoLabelToTotal(label){
+  // Membaca kembali angka KERETA dari sebuah label "LOKO" / "LOKO + N KERETA" / teks manual lain.
+  // Kalau tidak ada angka KERETA yang cocok, dianggap 0 (mis. label manual seperti "LOKO + 9 KRT EX 279").
+  const s = String(label || "").toUpperCase();
+  const m = s.match(/(\d+)\s*(KERETA|KRT)/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function computeLokoLabels(rows){
+  // Label "Rangkaian/No Kereta/Gerbong" pada baris ke-i merepresentasikan apa yang
+  // dibawa loko di "Posisi Awal Di Jalur" baris ke-i -- yaitu HASIL ambil/lepas dari
+  // baris SEBELUMNYA, bukan hasil ambil/lepas baris itu sendiri. Karena itu label
+  // dulu dibaca dari prevTotal (sebelum baris ini diterapkan), baru sesudahnya
+  // prevTotal diperbarui untuk dipakai sebagai label baris berikutnya.
+  //
+  // r.rkOverride: kalau diisi manual oleh user (mis. gerakan awal bukan dari dipo loko,
+  // melainkan ex kereta yang sudah datang), teks itu DIPAKAI APA ADANYA sebagai label baris
+  // ini, dan menggantikan prevTotal otomatis untuk baris ini & seterusnya -- sampai ada
+  // kegiatan ambil/lepas baru yang mengubahnya lagi.
+  let prevTotal = 0;
+  return rows.map(r=>{
+    let label;
+    if(r.rkOverride && r.rkOverride.trim() !== ""){
+      label = r.rkOverride.trim();
+      prevTotal = parseLokoLabelToTotal(label);
+    } else {
+      label = "LOKO" + (prevTotal > 0 ? ` + ${prevTotal} KERETA` : "");
+    }
+
+    const ket = extractTextAfterLabel(r.ket).toUpperCase();
+    let ambil = 0, lepas = 0, lepasSemua = false;
+    const mAmbil = ket.match(/AMBIL\s+(\d+)\s*KRT/);
+    if(mAmbil) ambil = parseInt(mAmbil[1],10);
+    if(ket.includes("LEPAS SEMUA")){ lepasSemua = true; }
+    else { const mLepas = ket.match(/LEPAS\s+(\d+)\s*KRT/); if(mLepas) lepas = parseInt(mLepas[1],10); }
+    prevTotal = lepasSemua ? 0 : (prevTotal + ambil - lepas);
+
+    return label;
+  });
+}
+function blockTitle(rows){
+  const withKet = rows.filter(r => extractTextAfterLabel(r.ket).trim() !== "");
+  if(withKet.length === 0) return "";
+  return withKet.map(r => r.posAkhir).join("-") + ` (${withKet.length})`;
+}
+
+function escapeAttr(s){ return String(s ?? "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+function escapeHtml(s){ return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ============== RENDER ============== */
+
+function render(){
+  applyColWidths();
+  renderTabs();
+  renderFormatBarValues();
+
+  const container = document.getElementById("formsContainer");
+  container.innerHTML = "";
+
+  shiftState.forms.forEach((form, fIdx)=>{
+    container.appendChild(renderForm(form, fIdx));
+  });
+
+  saveAll();
+  // render() selalu dipicu oleh aksi diskrit (klik tombol, generate popup, ganti tab, dll)
+  // ATAU oleh restoreFromHistory() sendiri. Push history langsung di sini (bukan debounced),
+  // supaya undo langsung setelah klik tombol tetap akurat. restoreFromHistory sudah dijaga
+  // flag isRestoringHistory supaya tidak ikut ke-push lagi.
+  pushHistory();
+}
+
+function renderForm(form, fIdx){
+  const wrap = document.createElement("div");
+  wrap.className = "form-wrap";
+
+  const headBar = document.createElement("div");
+  headBar.className = "form-head-bar";
+  headBar.innerHTML = `
+    <span class="form-label">Form ${fIdx+1}</span>
+    <span class="form-head-actions">
+      <button class="form-print small ghost" data-action="printform" data-form="${fIdx}">Print Form Ini Saja</button>
+      <button class="form-del small ghost" data-action="delform" data-form="${fIdx}" ${shiftState.forms.length<=1?"disabled":""}>Hapus Form Ini</button>
+    </span>
+  `;
+  wrap.appendChild(headBar);
+
+  const sheet = document.createElement("div");
+  sheet.className = "sheet";
+  sheet.innerHTML = `
+    <p class="title">FORM PERINTAH LANGSIR</p>
+    <p class="nomor">NOMOR: <input class="nomor-inline-input" data-form="${fIdx}" data-metafield="inpNomorAwal" value="${escapeAttr(form.inpNomorAwal)}" size="2">/<input class="nomor-inline-input" data-form="${fIdx}" data-metafield="inpKodeKtg" value="${escapeAttr(form.inpKodeKtg || "KTG")}" size="3">/<span data-nomor-romawi-for="${fIdx}">${romawiBulanTahunForOffset(form.dateOffsetDays).romawi}</span>/<span data-nomor-tahun-for="${fIdx}">${romawiBulanTahunForOffset(form.dateOffsetDays).tahun}</span></p>
+
+    <div class="meta">
+      <label>Hari/Tanggal :</label>
+      <div class="val date-nav">
+        <button class="date-arrow" data-action="date-prev" data-form="${fIdx}" title="Mundur 1 hari">&#9664;</button>
+        <span class="date-display">${formatHariTanggal(form.dateOffsetDays)}</span>
+        <button class="date-arrow" data-action="date-next" data-form="${fIdx}" title="Maju 1 hari">&#9654;</button>
+      </div>
+      <label class="meta-right-label">Emplasemen :</label>
+      <input class="cell meta-right-val" data-form="${fIdx}" data-metafield="inpEmplasemen" value="${escapeAttr(form.inpEmplasemen)}">
+
+      <label>Jam Mulai :</label>
+      <input class="cell" data-form="${fIdx}" data-metafield="inpJamMulai" value="${escapeAttr(form.inpJamMulai)}" placeholder="contoh: 15.00">
+      <div></div><div></div>
+
+      <label>Jam Selesai :</label>
+      <input class="cell" data-form="${fIdx}" data-metafield="inpJamSelesai" value="${escapeAttr(form.inpJamSelesai)}" placeholder="contoh: 16.30">
+      <div></div><div></div>
+    </div>
+
+    <table class="main">
+      <thead>
+        <tr>
+          <th class="col-rk">Rangkaian/No<br>Kereta/Gerbong<span class="col-resizer" data-colkey="rk"></span></th>
+          <th class="col-pos">Posisi Awal<br>Di Jalur<span class="col-resizer" data-colkey="pos1"></span></th>
+          <th class="col-pos">Posisi Akhir<br>Di Jalur<span class="col-resizer" data-colkey="pos2"></span></th>
+          <th class="col-urut">Urutan Pergerakan Langsir<span class="col-resizer" data-colkey="urut"></span></th>
+          <th class="col-ket">Keterangan<span class="col-resizer" data-colkey="ket"></span></th>
+          <th class="col-actions"></th>
+        </tr>
+      </thead>
+      <tbody data-tbody-for="${fIdx}"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6" class="open-popup-row">
+            <button data-action="addblock" data-form="${fIdx}">+ Tambah Rangkaian</button>
+            <span class="hint">Tiap rangkaian punya tombol "Edit Keterangan" sendiri untuk paste massal dari simulator.</span>
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="footer-block">
+      <div class="footnote-edit editable-cell" contenteditable="true" data-form="${fIdx}" data-foot="1" data-placeholder="Catatan kaki...">${escapeHtml(form.footnote)}</div>
+
+      <div class="sign-caption">
+        <span class="cap-receive">Yang Menerima Perintah</span>
+        <span class="cap-order">Yang Memerintah</span>
+      </div>
+      <table class="sign">
+        <tr>
+          <td class="role">PLR 1</td>
+          <td class="role">PLR 2</td>
+          <td class="role">PLR DIPO</td>
+          <td class="role">MASINIS/ASMAS</td>
+          <td class="role">SCHOWING</td>
+          <td class="role">PPKA</td>
+        </tr>
+        <tr class="sign-blank-row"><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr data-signrow-for="${fIdx}"></tr>
+      </table>
+    </div>
+  `;
+  wrap.appendChild(sheet);
+
+  // render tbody isinya
+  renderTbody(form, fIdx, sheet.querySelector(`[data-tbody-for="${fIdx}"]`));
+  renderSignRow(form, fIdx, sheet.querySelector(`[data-signrow-for="${fIdx}"]`));
+
+  return wrap;
+}
+
+function renderTbody(form, fIdx, tbody){
+  tbody.innerHTML = "";
+  form.blocks.forEach((block, bIdx)=>{
+    const lokoLabels = computeLokoLabels(block.rows);
+    const title = blockTitle(block.rows);
+
+    const trHead = document.createElement("tr");
+    trHead.className = "block-header";
+    trHead.innerHTML = `
+      <td>
+        <div class="block-name-edit editable-cell" contenteditable="true" data-form="${fIdx}" data-block="${bIdx}" data-blockname="1" data-placeholder="Nama rangkaian">${escapeHtml(block.name)}</div>
+      </td>
+      <td colspan="3" class="block-title-auto" style="font-family:${globalFormat.fontFamily};">${title || "<span class='hint'>belum ada keterangan</span>"}</td>
+      <td>
+        <div class="row-actions">
+          <button data-action="editket" data-form="${fIdx}" data-block="${bIdx}" class="success">Edit Keterangan</button>
+          <button data-action="addrow-end" data-form="${fIdx}" data-block="${bIdx}" class="success">+ Baris</button>
+        </div>
+      </td>
+      <td class="col-actions">
+        <div class="row-actions">
+          <button data-action="delblock" data-form="${fIdx}" data-block="${bIdx}">Hapus</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(trHead);
+
+    block.rows.forEach((row, rIdx)=>{
+      const rute = lookupRute(row.posAwal, row.posAkhir);
+      const urutText = rute
+        ? `${rute.urut}${rute.wesel ? " (W: "+rute.wesel.trim()+")" : ""}`
+        : (row.posAwal || row.posAkhir ? "<span class='warn-text'>kombinasi posisi belum ada di tab Input Wesel</span>" : "");
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>
+          <div class="editable-cell rk-editable auto" contenteditable="true" style="font-family:${globalFormat.fontFamily};" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}" data-rkcell="1" data-navcol="-1" data-placeholder="${escapeAttr(lokoLabels[rIdx])}">${escapeHtml(row.rkOverride || "")}</div>
+        </td>
+        <td class="col-pos">
+          <input class="cell" list="weselPosList" style="text-align:center" value="${escapeAttr(row.posAwal)}" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}" data-field="posAwal" data-navcol="0">
+        </td>
+        <td class="col-pos">
+          <input class="cell" list="weselPosList" style="text-align:center" value="${escapeAttr(row.posAkhir)}" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}" data-field="posAkhir" data-navcol="1">
+        </td>
+        <td class="auto-line" style="font-family:${globalFormat.fontFamily};">${urutText}</td>
+        <td>
+          <div class="editable-cell" contenteditable="true" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}" data-ketcell="1" data-placeholder="contoh: C1: AMBIL 9 KRT EX 279" data-navcol="2">${escapeHtml(row.ket)}</div>
+        </td>
+        <td class="row-menu-wrap col-actions">
+          <button class="row-menu-btn" data-action="togglemenu" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}" data-navcol="3">&#8942;</button>
+          <div class="row-menu" data-menu-for="${fIdx}-${bIdx}-${rIdx}">
+            <button data-action="insert-above" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}">Sisip baris di atas</button>
+            <button data-action="insert-below" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}">Sisip baris di bawah</button>
+            <button data-action="delrow" data-form="${fIdx}" data-block="${bIdx}" data-row="${rIdx}">Hapus baris ini</button>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+function renderSignRow(form, fIdx, tr){
+  tr.innerHTML = "";
+  const names = Object.keys(TTD);
+  const sharedSign = shiftState.signatures || (shiftState.signatures = {});
+  ROLES.forEach(role=>{
+    const current = sharedSign[role] || "";
+    const nipp = TTD[current] || "";
+    // kalau nama yang sudah tersimpan di form ini tidak (lagi) ada di daftar TTD terkini
+    // (mis. daftar baru saja diperbarui dari GitHub dengan penulisan yang berbeda),
+    // tetap tampilkan sebagai opsi supaya pilihan yang sudah ada tidak terlihat hilang.
+    const namesForThisRole = (current && !names.includes(current)) ? [current, ...names] : names;
+    const td = document.createElement("td");
+    td.className = "sign-namecell";
+    td.innerHTML = `
+      <div class="sign-namecell-inner">
+        <div class="name-row">
+          <span class="field-label">Nama:</span>
+          <div class="ttd-combo">
+            <input type="text" class="ttd-name-input" value="${escapeAttr(current)}"
+                   placeholder="ketik nama atau NIPP..." autocomplete="off"
+                   data-form="${fIdx}" data-role="${escapeAttr(role)}">
+            <div class="ttd-suggest-list" data-suggest-for="${fIdx}|${escapeAttr(role)}"></div>
+          </div>
+          <span class="name-print-only">${escapeHtml(current)}</span>
+        </div>
+        <div class="name-row">
+          <span class="field-label">Nipp:</span>
+          <span class="nipp-display">${escapeHtml(nipp)}</span>
+        </div>
+      </div>
+    `;
+    // simpan daftar nama yang valid untuk role ini di dataset, dibaca lagi oleh handler saran
+    td.querySelector(".ttd-name-input").dataset.namesJson = JSON.stringify(namesForThisRole);
+    tr.appendChild(td);
+  });
+}
+
+function renderTabs(){
+  const wrap = document.getElementById("shiftTabs");
+  wrap.innerHTML = "";
+
+  const pegawaiDiv = document.createElement("div");
+  pegawaiDiv.className = "shift-tab tab-pegawai" + (activeShift === SPECIAL_TAB.id ? " active" : "");
+  pegawaiDiv.textContent = SPECIAL_TAB.label;
+  pegawaiDiv.dataset.shift = SPECIAL_TAB.id;
+  wrap.appendChild(pegawaiDiv);
+
+  const weselDiv = document.createElement("div");
+  weselDiv.className = "shift-tab tab-wesel" + (activeShift === WESEL_TAB.id ? " active" : "");
+  weselDiv.textContent = WESEL_TAB.label;
+  weselDiv.dataset.shift = WESEL_TAB.id;
+  wrap.appendChild(weselDiv);
+
+  SHIFTS.forEach(s=>{
+    const div = document.createElement("div");
+    div.className = "shift-tab" + (s.id === activeShift ? " active" : "");
+    div.textContent = s.label;
+    div.dataset.shift = s.id;
+    wrap.appendChild(div);
+  });
+}
+
+function renderFormatBarValues(){
+  document.getElementById("globalFontFamily").value = globalFormat.fontFamily;
+}
+
+function applyColWidths(){
+  const root = document.documentElement.style;
+  root.setProperty("--col-rk", colWidths.rk + "%");
+  root.setProperty("--col-pos", colWidths.pos + "%");
+  root.setProperty("--col-urut", colWidths.urut + "%");
+  root.setProperty("--col-ket", colWidths.ket + "%");
+
+  // === Versi PRINT, dinormalisasi ke 100% ===
+  // Bug yang ditemukan (lihat riwayat investigasi polos.html): colWidths
+  // (rk+pos+pos+urut+ket) totalnya cuma 85% -- sisa 15% itu "milik"
+  // kolom .col-actions (lebar fixed 34px, bukan %). Saat print,
+  // .col-actions di-display:none TOTAL dari DOM. table-layout:fixed
+  // TIDAK otomatis mengisi 15% itu ke kolom lain -- itu jadi RUANG
+  // KOSONG/lubang di kanan tabel, BUKAN dibagi ulang ke kolom data.
+  // Akibatnya seluruh kolom data jadi 15% LEBIH SEMPIT dari yang
+  // seharusnya -- cukup untuk membuat teks yang tadinya pas 1 baris
+  // jadi wrap ke 2 baris, dan kolom "Rangkaian/No Kereta/Gerbong"
+  // tulisannya tertutup border.
+  //
+  // Solusi: normalisasi ulang colWidths ke total 100% (bukan 85%),
+  // simpan sebagai custom property TERPISAH (--col-*-print), dan
+  // pakai property ini HANYA di dalam @media print (lihat CSS).
+  // Rasio antar kolom (12:7:7:29:30) tetap identik -- cuma totalnya
+  // yang dinaikkan dari 85% ke 100%.
+  const totalPct = colWidths.rk + colWidths.pos*2 + colWidths.urut + colWidths.ket;
+  const scale = totalPct > 0 ? (100 / totalPct) : 1;
+  root.setProperty("--col-rk-print", (colWidths.rk * scale) + "%");
+  root.setProperty("--col-pos-print", (colWidths.pos * scale) + "%");
+  root.setProperty("--col-urut-print", (colWidths.urut * scale) + "%");
+  root.setProperty("--col-ket-print", (colWidths.ket * scale) + "%");
+}
+
+/* ============== PERSIST ============== */
+
+function saveAll(){
+  try{
+    // tab "Input Pegawai" bukan shift sungguhan -- jangan timpa allShifts dengan
+    // shiftState (shift terakhir yang aktif sebelumnya) kalau lagi di tab ini.
+    if(!isSpecialTab(activeShift)){
+      allShifts[activeShift] = shiftState;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ activeShift, allShifts, globalFormat, colWidths }));
+  }catch(e){}
+}
+function loadAll(){
+  loadWeselSettings();
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      allShifts = parsed.allShifts || {};
+      activeShift = parsed.activeShift || "malam";
+      if(parsed.globalFormat) globalFormat = parsed.globalFormat;
+      if(parsed.colWidths) colWidths = parsed.colWidths;
+    }
+  }catch(e){}
+  SHIFTS.forEach(s=>{
+    if(!allShifts[s.id] || !allShifts[s.id].forms){ allShifts[s.id] = emptyShiftState(); }
+    const sh = allShifts[s.id];
+    // Migrasi data lama: dulu "signatures" disimpan per-Form (form.signatures),
+    // sekarang disimpan satu kali per-tab/shift (sh.signatures) supaya semua Form
+    // dalam tab yang sama otomatis berbagi petugas yang sama di kolom tanda tangan.
+    if(!sh.signatures) sh.signatures = {};
+    sh.forms.forEach(f=>{
+      if(!f.footnote) f.footnote = WESEL.footnote;
+      if(!f.inpKodeKtg) f.inpKodeKtg = WESEL.kodeStasiun; // migrasi data lama (field belum ada / kosong)
+      if(f.inpNomorAwal === undefined) f.inpNomorAwal = "";
+      if(f.signatures){
+        // bawa nilai lama (kalau ada isinya dan field tujuan masih kosong) ke level shift,
+        // lalu hapus dari form supaya tidak nyangkut dobel.
+        Object.keys(f.signatures).forEach(role=>{
+          if(f.signatures[role] && !sh.signatures[role]) sh.signatures[role] = f.signatures[role];
+        });
+        delete f.signatures;
+      }
+    });
+  });
+  shiftState = allShifts[activeShift] || allShifts["malam"];
+}
+function switchShift(shiftId){
+  activeShift = shiftId;
+  if(isSpecialTab(shiftId)){
+    // tab Input Pegawai / Input Wesel: bukan shift sungguhan, jangan ubah shiftState.
+    // cukup render ulang tab bar (utk highlight aktif) & toggle visibility panel.
+    renderTabs();
+    updatePanelVisibility();
+    saveAll();
+    return;
+  }
+  shiftState = allShifts[activeShift];
+  renderTabs();
+  updatePanelVisibility();
+  render();
+}
+
+function updatePanelVisibility(){
+  const isPegawai = activeShift === SPECIAL_TAB.id;
+  const isWesel = activeShift === WESEL_TAB.id;
+  const formUi = document.getElementById("formLangsirUi");
+  const pegawaiPanel = document.getElementById("pegawaiPanel");
+  const weselPanel = document.getElementById("weselPanel");
+  const shiftActions = document.getElementById("shiftActionsNormal");
+  if(formUi) formUi.style.display = (isPegawai || isWesel) ? "none" : "";
+  if(pegawaiPanel) pegawaiPanel.style.display = isPegawai ? "" : "none";
+  if(weselPanel) weselPanel.style.display = isWesel ? "" : "none";
+  if(shiftActions) shiftActions.style.display = (isPegawai || isWesel) ? "none" : "";
+  if(isPegawai) pegawaiInitOnce();
+  if(isWesel) weselInitOnce();
+}
+
+/* ============== EVENTS: tabs & format bar ============== */
+
+document.getElementById("shiftTabs").addEventListener("click", e=>{
+  const tab = e.target.closest(".shift-tab");
+  if(!tab) return;
+  switchShift(tab.dataset.shift);
+});
+
+document.getElementById("globalFontFamily").addEventListener("change", e=>{
+  globalFormat.fontFamily = e.target.value;
+  render();
+});
+
+/* ============== EVENTS: form-level (meta inputs) ============== */
+
+document.getElementById("formsContainer").addEventListener("input", e=>{
+  const t = e.target;
+
+  // meta input (emplasemen, jam)
+  if(t.dataset.metafield){
+    const fIdx = parseInt(t.dataset.form,10);
+    shiftState.forms[fIdx][t.dataset.metafield] = t.value;
+    saveAll();
+    pushHistoryDebounced();
+    return;
+  }
+
+  // input posisi awal/akhir (override manual)
+  if(t.dataset.field){
+    const fIdx = parseInt(t.dataset.form,10);
+    const bIdx = parseInt(t.dataset.block,10);
+    const rIdx = parseInt(t.dataset.row,10);
+    const block = shiftState.forms[fIdx].blocks[bIdx];
+    block.rows[rIdx][t.dataset.field] = t.value;
+    if(t.dataset.field === "posAkhir"){
+      recomputeChain(block.rows, block.posisiAwalPertama);
+    }
+    const focusInfo = {selector: `[data-field="${t.dataset.field}"][data-form="${fIdx}"][data-block="${bIdx}"][data-row="${rIdx}"]`, selStart: t.selectionStart};
+    render();
+    restoreFocusBySelector(focusInfo);
+    return;
+  }
+});
+
+// contenteditable: ketcell, blockname, footnote -> pakai event 'input' juga (kontenteditable trigger ini)
+document.getElementById("formsContainer").addEventListener("input", e=>{
+  const t = e.target;
+  if(t.dataset.rkcell !== undefined){
+    const fIdx = parseInt(t.dataset.form,10);
+    const bIdx = parseInt(t.dataset.block,10);
+    const rIdx = parseInt(t.dataset.row,10);
+    const block = shiftState.forms[fIdx].blocks[bIdx];
+    const rawText = t.textContent.replace(/\n+$/,"");
+    block.rows[rIdx].rkOverride = rawText;
+
+    // override ini mempengaruhi label baris-baris SETELAHNYA juga (lewat prevTotal di
+    // computeLokoLabels), jadi perlu update tampilan semua baris di blok ini, bukan cuma baris ini.
+    updateDerivedDisplaysOnly(fIdx, bIdx);
+    saveAll();
+    pushHistoryDebounced();
+    return;
+  }
+  if(t.dataset.ketcell !== undefined){
+    const fIdx = parseInt(t.dataset.form,10);
+    const bIdx = parseInt(t.dataset.block,10);
+    const rIdx = parseInt(t.dataset.row,10);
+    const block = shiftState.forms[fIdx].blocks[bIdx];
+    const rawText = t.textContent.replace(/\n+$/,"");
+    const newPosAkhir = extractLabelFromKet(rawText);
+
+    const posAkhirChanged = block.rows[rIdx].posAkhir !== newPosAkhir;
+    block.rows[rIdx].ket = rawText;
+    block.rows[rIdx].posAkhir = newPosAkhir;
+
+    if(posAkhirChanged){
+      recomputeChain(block.rows, block.posisiAwalPertama);
+      // update kolom Posisi Awal/Akhir di DOM (input biasa) tanpa kehilangan fokus contenteditable
+      block.rows.forEach((row, idx)=>{
+        const posAwalInput = document.querySelector(`input[data-field="posAwal"][data-form="${fIdx}"][data-block="${bIdx}"][data-row="${idx}"]`);
+        if(posAwalInput) posAwalInput.value = row.posAwal;
+        const posAkhirInput = document.querySelector(`input[data-field="posAkhir"][data-form="${fIdx}"][data-block="${bIdx}"][data-row="${idx}"]`);
+        if(posAkhirInput) posAkhirInput.value = row.posAkhir;
+      });
+    }
+
+    // update LOKO label & judul blok & urutText tanpa full rerender (supaya kursor contenteditable tidak lompat)
+    updateDerivedDisplaysOnly(fIdx, bIdx);
+    saveAll();
+    pushHistoryDebounced();
+    return;
+  }
+  if(t.dataset.blockname !== undefined){
+    const fIdx = parseInt(t.dataset.form,10);
+    const bIdx = parseInt(t.dataset.block,10);
+    shiftState.forms[fIdx].blocks[bIdx].name = t.textContent;
+    saveAll();
+    pushHistoryDebounced();
+    return;
+  }
+  if(t.dataset.foot !== undefined){
+    const fIdx = parseInt(t.dataset.form,10);
+    shiftState.forms[fIdx].footnote = t.textContent;
+    saveAll();
+    pushHistoryDebounced();
+    return;
+  }
+});
+
+// Enter di kolom Keterangan -> pindah ke baris bawah, atau buat baris baru otomatis kalau belum ada
+document.getElementById("formsContainer").addEventListener("keydown", e=>{
+  const t = e.target;
+  if(t.dataset.ketcell === undefined) return;
+  if(e.key !== "Enter") return;
+  e.preventDefault(); // jangan biarkan Enter membuat baris baru di dalam contenteditable itu sendiri
+
+  const fIdx = parseInt(t.dataset.form,10);
+  const bIdx = parseInt(t.dataset.block,10);
+  const rIdx = parseInt(t.dataset.row,10);
+  const block = shiftState.forms[fIdx].blocks[bIdx];
+
+  // pastikan perubahan ketik terakhir di baris ini sudah tersimpan sebelum pindah
+  const rawText = t.textContent.replace(/\n+$/,"");
+  const newPosAkhir = extractLabelFromKet(rawText);
+  const posAkhirChanged = block.rows[rIdx].posAkhir !== newPosAkhir;
+  block.rows[rIdx].ket = rawText;
+  block.rows[rIdx].posAkhir = newPosAkhir;
+  if(posAkhirChanged){
+    recomputeChain(block.rows, block.posisiAwalPertama);
+  }
+
+  if(rIdx + 1 < block.rows.length){
+    // baris bawah sudah ada
+    if(posAkhirChanged){
+      render();
+    } else {
+      saveAll();
+      pushHistoryDebounced();
+    }
+    focusKetCell(fIdx, bIdx, rIdx+1);
+  } else {
+    // belum ada baris bawah -> buat baru otomatis lalu fokus ke sana
+    block.rows.push({posAwal:"", posAkhir:"", ket:"", rkOverride:""});
+    recomputeChain(block.rows, block.posisiAwalPertama);
+    render();
+    focusKetCell(fIdx, bIdx, rIdx+1);
+  }
+});
+
+function focusKetCell(fIdx, bIdx, rIdx){
+  // beri waktu 1 frame supaya DOM (jika baru di-render) sudah siap
+  requestAnimationFrame(()=>{
+    const el = document.querySelector(`[data-ketcell][data-form="${fIdx}"][data-block="${bIdx}"][data-row="${rIdx}"]`);
+    if(el){
+      el.focus();
+      // taruh kursor di akhir teks
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  });
+}
+
+// ---- Navigasi panah keyboard antar sel yang bisa diedit (rk, posAwal, posAkhir, Keterangan, menu titik-tiga) ----
+// Bergerak lintas baris TIDAK berhenti di batas block: kalau ArrowUp ditekan di baris
+// pertama sebuah block, fokus lanjut ke baris TERAKHIR block sebelumnya (atau form
+// sebelumnya kalau block ini adalah block pertama di form). Sebaliknya untuk ArrowDown.
+function focusNavCell(fIdx, bIdx, rIdx, navcol){
+  const target = resolveNavTarget(fIdx, bIdx, rIdx);
+  if(!target) return false;
+  const selector = `[data-navcol="${navcol}"][data-form="${target.fIdx}"][data-block="${target.bIdx}"][data-row="${target.rIdx}"]`;
+  const el = document.querySelector(selector);
+  if(!el) return false;
+  el.focus();
+  if(el.tagName === "INPUT"){
+    el.select();
+  } else if(el.isContentEditable){
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  return true;
+}
+
+// Mencari koordinat (fIdx, bIdx, rIdx) yang valid terdekat, melompati batas block/form
+// kalau rIdx yang diminta di luar jangkauan block saat ini. Mengembalikan null kalau
+// sudah di ujung paling atas/bawah seluruh form (tidak ada lagi tempat untuk dituju).
+function resolveNavTarget(fIdx, bIdx, rIdx){
+  const form = shiftState.forms[fIdx];
+  if(!form) return null;
+  const block = form.blocks[bIdx];
+  if(!block) return null;
+
+  if(rIdx < 0){
+    // naik ke baris terakhir block sebelumnya; kalau ini block pertama, naik ke form sebelumnya
+    if(bIdx > 0){
+      const prevBlock = form.blocks[bIdx-1];
+      return resolveNavTarget(fIdx, bIdx-1, prevBlock.rows.length - 1);
+    }
+    if(fIdx > 0){
+      const prevForm = shiftState.forms[fIdx-1];
+      const lastBlockIdx = prevForm.blocks.length - 1;
+      const lastBlock = prevForm.blocks[lastBlockIdx];
+      return resolveNavTarget(fIdx-1, lastBlockIdx, lastBlock.rows.length - 1);
+    }
+    return null; // sudah di baris paling atas, form paling pertama
+  }
+
+  if(rIdx >= block.rows.length){
+    // turun ke baris pertama block berikutnya; kalau ini block terakhir, turun ke form berikutnya
+    if(bIdx < form.blocks.length - 1){
+      return resolveNavTarget(fIdx, bIdx+1, 0);
+    }
+    if(fIdx < shiftState.forms.length - 1){
+      return resolveNavTarget(fIdx+1, 0, 0);
+    }
+    return null; // sudah di baris paling bawah, form paling terakhir
+  }
+
+  return { fIdx, bIdx, rIdx };
+}
+
+function isCaretAtStart(el){
+  const sel = window.getSelection();
+  if(!sel || sel.rangeCount === 0) return true;
+  const range = sel.getRangeAt(0);
+  const pre = range.cloneRange();
+  pre.selectNodeContents(el);
+  pre.setEnd(range.startContainer, range.startOffset);
+  return pre.toString().length === 0;
+}
+function isCaretAtEnd(el){
+  const sel = window.getSelection();
+  if(!sel || sel.rangeCount === 0) return true;
+  const range = sel.getRangeAt(0);
+  const post = range.cloneRange();
+  post.selectNodeContents(el);
+  post.setStart(range.endContainer, range.endOffset);
+  return post.toString().length === 0;
+}
+
+document.getElementById("formsContainer").addEventListener("keydown", e=>{
+  const navAttr = e.target.dataset ? e.target.dataset.navcol : undefined;
+  if(navAttr === undefined) return;
+  if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) return;
+
+  const t = e.target;
+  const navcol = parseInt(navAttr, 10);
+  const fIdx = parseInt(t.dataset.form, 10);
+  const bIdx = parseInt(t.dataset.block, 10);
+  const rIdx = parseInt(t.dataset.row, 10);
+
+  // untuk kolom teks bebas (input posAwal/posAkhir) maupun contenteditable (ket),
+  // kiri/kanan hanya berpindah kolom kalau kursor sudah di ujung paling awal/akhir,
+  // supaya tidak mengganggu pergerakan kursor normal saat mengedit teks.
+  if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+    if(t.tagName === "INPUT"){
+      const atStart = t.selectionStart === 0 && t.selectionEnd === 0;
+      const atEnd = t.selectionStart === t.value.length && t.selectionEnd === t.value.length;
+      if(e.key === "ArrowLeft" && !atStart) return;
+      if(e.key === "ArrowRight" && !atEnd) return;
+    } else if(t.isContentEditable){
+      if(e.key === "ArrowLeft" && !isCaretAtStart(t)) return;
+      if(e.key === "ArrowRight" && !isCaretAtEnd(t)) return;
+    }
+  }
+
+  let targetRow = rIdx, targetCol = navcol;
+  if(e.key === "ArrowUp") targetRow = rIdx - 1;
+  if(e.key === "ArrowDown") targetRow = rIdx + 1;
+  if(e.key === "ArrowLeft") targetCol = navcol - 1;
+  if(e.key === "ArrowRight") targetCol = navcol + 1;
+
+  if(targetCol < -1 || targetCol > 3) return; // sudah di kolom paling kiri/kanan, biarkan default (tidak ada aksi)
+
+  const moved = focusNavCell(fIdx, bIdx, targetRow, targetCol);
+  if(moved){
+    e.preventDefault();
+  }
+});
+
+// update LOKO + judul blok di DOM tanpa re-render total (supaya caret contenteditable tetap di tempat)
+function updateDerivedDisplaysOnly(fIdx, bIdx){
+  const block = shiftState.forms[fIdx].blocks[bIdx];
+  const lokoLabels = computeLokoLabels(block.rows);
+  const title = blockTitle(block.rows);
+
+  const tbody = document.querySelector(`[data-tbody-for="${fIdx}"]`);
+  if(!tbody) return;
+  const trs = Array.from(tbody.children);
+  let currentBlockIdx = -1; // belum masuk blok manapun
+  let cursor = 0;
+  for(let i=0;i<trs.length;i++){
+    if(trs[i].classList.contains("block-header")){
+      currentBlockIdx++;
+      cursor = 0;
+      if(currentBlockIdx === bIdx){
+        const titleCell = trs[i].querySelector(".block-title-auto");
+        if(titleCell) titleCell.innerHTML = title || "<span class='hint'>belum ada keterangan</span>";
+      }
+      continue;
+    }
+    if(currentBlockIdx === bIdx){
+      const rkCell = trs[i].querySelector(".rk-editable");
+      if(rkCell && lokoLabels[cursor] !== undefined){
+        // placeholder selalu menampilkan hasil hitungan otomatis terbaru (dipakai saat
+        // sel kosong / tidak ada override manual). textContent TIDAK disentuh di sini
+        // supaya nilai override manual milik user tidak ketimpa & caret tidak lompat.
+        rkCell.setAttribute("data-placeholder", lokoLabels[cursor]);
+      }
+      const urutCell = trs[i].querySelector(".auto-line");
+      if(urutCell){
+        const row = block.rows[cursor];
+        const rute = lookupRute(row.posAwal, row.posAkhir);
+        urutCell.innerHTML = rute
+          ? `${rute.urut}${rute.wesel ? " (W: "+rute.wesel.trim()+")" : ""}`
+          : (row.posAwal || row.posAkhir ? "<span class='warn-text'>kombinasi posisi belum ada di tab Input Wesel</span>" : "");
+      }
+      cursor++;
+    } else if(currentBlockIdx > bIdx){
+      break; // sudah lewat blok yang dicari, tidak perlu lanjut
+    }
+  }
+}
+
+function restoreFocusBySelector(info){
+  const el = document.querySelector(info.selector);
+  if(el){
+    el.focus();
+    if(typeof info.selStart === "number" && el.setSelectionRange){
+      try{ el.setSelectionRange(info.selStart, info.selStart); }catch(e){}
+    }
+  }
+}
+
+/* ============== EVENTS: clicks (buttons, menus) ============== */
+
+document.getElementById("formsContainer").addEventListener("click", e=>{
+  const t = e.target.closest("button");
+  if(!t) return;
+  const action = t.dataset.action;
+  if(!action) return;
+
+  if(action !== "togglemenu"){
+    closeAllRowMenus();
+  }
+
+  if(action === "delform"){
+    const fIdx = parseInt(t.dataset.form,10);
+    if(shiftState.forms.length>1){
+      if(confirm(`Hapus Form ${fIdx+1} dari shift ini?`)){
+        shiftState.forms.splice(fIdx,1);
+        render();
+      }
+    }
+    return;
+  }
+
+  if(action === "printform"){
+    const fIdx = parseInt(t.dataset.form,10);
+    printSingleForm(fIdx);
+    return;
+  }
+
+  if(action === "date-prev" || action === "date-next"){
+    const fIdx = parseInt(t.dataset.form,10);
+    const form = shiftState.forms[fIdx];
+    form.dateOffsetDays = (form.dateOffsetDays || 0) + (action === "date-next" ? 1 : -1);
+    const dateSpan = t.parentElement.querySelector(".date-display");
+    if(dateSpan) dateSpan.textContent = formatHariTanggal(form.dateOffsetDays);
+    // sinkronkan romawi bulan & tahun di nomor surat dengan tanggal yang baru dipilih
+    const sheetEl = t.closest(".sheet");
+    if(sheetEl){
+      const { romawi, tahun } = romawiBulanTahunForOffset(form.dateOffsetDays);
+      const romawiEl = sheetEl.querySelector(`[data-nomor-romawi-for="${fIdx}"]`);
+      const tahunEl = sheetEl.querySelector(`[data-nomor-tahun-for="${fIdx}"]`);
+      if(romawiEl) romawiEl.textContent = romawi;
+      if(tahunEl) tahunEl.textContent = tahun;
+    }
+    saveAll();
+    pushHistory();
+    return;
+  }
+
+  const fIdx = parseInt(t.dataset.form,10);
+  const form = shiftState.forms[fIdx];
+
+  if(action === "addblock"){
+    let defaultPosAwal = "";
+    const lastBlock = form.blocks[form.blocks.length-1];
+    if(lastBlock && lastBlock.rows && lastBlock.rows.length>0){
+      defaultPosAwal = lastBlock.rows[lastBlock.rows.length-1].posAkhir;
+    }
+    form.blocks.push({ name: "RANGKAIAN BARU", posisiAwalPertama: defaultPosAwal, rows: [] });
+    render();
+    return;
+  }
+
+  const bIdx = parseInt(t.dataset.block,10);
+  if(bIdx === undefined || isNaN(bIdx)) return;
+  const block = form.blocks[bIdx];
+
+  if(action === "togglemenu"){
+    const menu = document.querySelector(`[data-menu-for="${t.dataset.form}-${t.dataset.block}-${t.dataset.row}"]`);
+    if(menu){
+      const alreadyOpen = menu.classList.contains("open");
+      closeAllRowMenus();
+      if(!alreadyOpen){
+        const rect = t.getBoundingClientRect();
+        menu.style.top = (rect.bottom + 4) + "px";
+        let left = rect.right - 160;
+        left = Math.max(4, Math.min(window.innerWidth - 164, left));
+        menu.style.left = left + "px";
+        menu.classList.add("open");
+      }
+    }
+    return;
+  }
+  if(action === "editket"){ openModal(fIdx, bIdx); return; }
+
+  if(action === "addrow-end"){
+    block.rows.push({posAwal:"", posAkhir:"", ket:"", rkOverride:""});
+    recomputeChain(block.rows, block.posisiAwalPertama);
+  } else if(action === "insert-above"){
+    const rIdx = parseInt(t.dataset.row,10);
+    block.rows.splice(rIdx, 0, {posAwal:"", posAkhir:"", ket:"", rkOverride:""});
+    recomputeChain(block.rows, block.posisiAwalPertama);
+  } else if(action === "insert-below"){
+    const rIdx = parseInt(t.dataset.row,10);
+    block.rows.splice(rIdx+1, 0, {posAwal:"", posAkhir:"", ket:"", rkOverride:""});
+    recomputeChain(block.rows, block.posisiAwalPertama);
+  } else if(action === "delrow"){
+    const rIdx = parseInt(t.dataset.row,10);
+    block.rows.splice(rIdx,1);
+    recomputeChain(block.rows, block.posisiAwalPertama);
+  } else if(action === "delblock"){
+    if(form.blocks.length>1){ form.blocks.splice(bIdx,1); }
+    else { alert("Minimal harus ada satu rangkaian."); return; }
+  }
+  render();
+});
+
+function closeAllRowMenus(){ document.querySelectorAll(".row-menu.open").forEach(m=>m.classList.remove("open")); }
+document.addEventListener("click", e=>{
+  if(!e.target.closest(".row-menu-wrap")) closeAllRowMenus();
+});
+
+document.getElementById("formsContainer").addEventListener("change", e=>{
+  const t = e.target;
+  if(t.dataset.role !== undefined && t.tagName !== "INPUT"){
+    shiftState.signatures[t.dataset.role] = t.value;
+    render();
+  }
+});
+
+/* ---- Kolom nama TTD (tanda tangan): ketik bebas nama atau NIPP, dengan saran ---- */
+function ttdSuggestEl(fIdx, role){
+  return document.querySelector(`.ttd-suggest-list[data-suggest-for="${fIdx}|${role}"]`);
+}
+function ttdFilterNames(namesList, query){
+  const q = query.trim().toUpperCase();
+  if(!q) return namesList.slice(0, 8);
+  return namesList.filter(n=>{
+    const nipp = TTD[n] || "";
+    return n.toUpperCase().includes(q) || nipp.includes(q);
+  }).slice(0, 8);
+}
+function ttdRenderSuggestions(input){
+  const fIdx = input.dataset.form;
+  const role = input.dataset.role;
+  const box = ttdSuggestEl(fIdx, role);
+  if(!box) return;
+  let namesList = [];
+  try{ namesList = JSON.parse(input.dataset.namesJson || "[]"); }catch(e){}
+  const matches = ttdFilterNames(namesList, input.value);
+  if(matches.length === 0){
+    box.innerHTML = "";
+    box.classList.remove("open");
+    return;
+  }
+  box.innerHTML = matches.map(n=>{
+    const nipp = TTD[n] || "";
+    return `<div class="ttd-suggest-item" data-pick="${escapeAttr(n)}">${escapeHtml(n)}${nipp ? ` <span class="ttd-suggest-nipp">${escapeHtml(nipp)}</span>` : ""}</div>`;
+  }).join("");
+  box.classList.add("open");
+}
+function ttdCommitValue(input, value){
+  const role = input.dataset.role;
+  shiftState.signatures[role] = value;
+  input.value = value;
+  const fIdx = parseInt(input.dataset.form, 10);
+  const box = ttdSuggestEl(fIdx, role);
+  if(box){ box.innerHTML = ""; box.classList.remove("open"); }
+  // Petugas pada kolom tanda tangan dibagikan ke semua Form dalam tab/shift yang sama --
+  // jadi sel "role" yang sama di SETIAP baris tanda tangan (Form 1, 2, 3, ...) ikut
+  // diperbarui di sini, bukan cuma sel yang sedang diketik.
+  document.querySelectorAll(`.ttd-name-input[data-role="${cssEscapeAttr(role)}"]`).forEach(otherInput=>{
+    if(otherInput !== input) otherInput.value = value;
+    const td = otherInput.closest(".sign-namecell");
+    if(td){
+      const nippEl = td.querySelector(".nipp-display");
+      if(nippEl) nippEl.textContent = TTD[value] || "";
+      const printEl = td.querySelector(".name-print-only");
+      if(printEl) printEl.textContent = value;
+    }
+  });
+  saveAll();
+  pushHistoryDebounced();
+}
+// helper kecil: escape nilai role dipakai di dalam selector CSS attribute (cuma jaga-jaga,
+// nama role di app ini statis dari ROLES jadi aman, tapi tetap ditulis defensif)
+function cssEscapeAttr(s){ return String(s).replace(/(["\\])/g, "\\$1"); }
+
+document.getElementById("formsContainer").addEventListener("input", e=>{
+  const t = e.target;
+  if(t.classList && t.classList.contains("ttd-name-input")){
+    ttdRenderSuggestions(t);
+  }
+});
+
+document.getElementById("formsContainer").addEventListener("click", e=>{
+  const item = e.target.closest(".ttd-suggest-item");
+  if(item){
+    const input = item.closest(".ttd-combo").querySelector(".ttd-name-input");
+    ttdCommitValue(input, item.dataset.pick);
+    return;
+  }
+  // klik di luar kotak ttd-combo manapun -> tutup semua saran yang masih terbuka
+  if(!e.target.closest(".ttd-combo")){
+    document.querySelectorAll(".ttd-suggest-list.open").forEach(b=>{ b.innerHTML=""; b.classList.remove("open"); });
+  }
+});
+
+document.getElementById("formsContainer").addEventListener("focus", e=>{
+  const t = e.target;
+  if(t.classList && t.classList.contains("ttd-name-input")){
+    ttdRenderSuggestions(t);
+  }
+}, true);
+
+document.getElementById("formsContainer").addEventListener("blur", e=>{
+  const t = e.target;
+  if(!(t.classList && t.classList.contains("ttd-name-input"))) return;
+  // beri waktu 1 frame supaya klik pada item saran (yang juga memicu blur) tetap terproses dulu
+  setTimeout(()=>{
+    const box = ttdSuggestEl(t.dataset.form, t.dataset.role);
+    if(box){ box.innerHTML = ""; box.classList.remove("open"); }
+
+    const typed = t.value.trim();
+    let namesList = [];
+    try{ namesList = JSON.parse(t.dataset.namesJson || "[]"); }catch(err){}
+    const exactMatch = namesList.find(n => n.toUpperCase() === typed.toUpperCase());
+
+    if(typed === ""){
+      ttdCommitValue(t, "");
+    } else if(exactMatch){
+      ttdCommitValue(t, exactMatch);
+    } else {
+      // ketikan tidak cocok persis dengan nama manapun di daftar -- jangan diam-diam
+      // menyimpan teks bebas sebagai "nama resmi" (NIPP-nya tidak akan pernah ketemu).
+      // Kembalikan ke nilai tersimpan terakhir yang valid supaya kolom NIPP tetap akurat.
+      const lastValid = shiftState.signatures[t.dataset.role] || "";
+      t.value = lastValid;
+    }
+  }, 150);
+}, true);
+
+document.getElementById("btnAddForm").addEventListener("click", ()=>{
+  shiftState.forms.push(emptyFormState());
+  render();
+});
+
+document.getElementById("btnReset").addEventListener("click", ()=>{
+  const label = SHIFTS.find(s=>s.id===activeShift).label;
+  if(confirm(`Reset seluruh isi form untuk "${label}" ke kondisi kosong?`)){
+    allShifts[activeShift] = emptyShiftState();
+    shiftState = allShifts[activeShift];
+    render();
+  }
+});
+
+document.getElementById("btnResetColWidths").addEventListener("click", ()=>{
+  // Default baru: kolom Keterangan & Urutan Pergerakan Langsir dilebarkan, sesuai contoh form asli
+  colWidths = { rk:12, pos:7, urut:29, ket:30 };
+  applyColWidths();
+  saveAll();
+});
+
+document.getElementById("btnPrint").addEventListener("click", ()=>{
+  fitToOnePageOnce();
+  window.print();
+});
+
+/* ====================================================================
+   CETAK: SEMUA form dipaksa muat dalam 1 halaman ("fit to page")
+   ------------------------------------------------------------------
+   Ini versi FINAL yang sudah melalui investigasi panjang di polos.html
+   (lihat riwayat lengkap kalau perlu konteks). Menggantikan sistem
+   lama (applyAutoFitScale dengan greedy-grouping antar form, pilihan
+   ukuran kertas custom, volume font manual) yang sudah dianggap tidak
+   diperlukan lagi -- 1 algoritma sederhana ini cukup: semua form
+   digabung jadi SATU kesatuan, di-scale lewat variabel CSS --fs
+   (BUKAN transform:scale -- transform tidak mengubah layout box yang
+   dipakai browser untuk pagination, sumber bug "kelihatan kecil tapi
+   tetap 2 halaman" di awal investigasi), dicari lewat binary search
+   supaya pas 1 halaman A4.
+
+   --fs TIDAK PERNAH melebihi 1 (keputusan final): form pendek tetap
+   tampil ukuran NORMAL identik tampilan editor (sisa halaman kosong
+   dibiarkan), --fs HANYA boleh mengecil (sampai minimum 0.15) untuk
+   form yang kepanjangan -- supaya "1 halaman MUTLAK" tetap terjaga
+   tanpa mengubah rasio/wrap teks dibanding tampilan editor.
+==================================================================== */
+
+function mmToPxRatio(){
+  const ruler = document.createElement("div");
+  ruler.style.position = "absolute";
+  ruler.style.visibility = "hidden";
+  ruler.style.height = "100mm";
+  ruler.style.width = "0";
+  document.body.appendChild(ruler);
+  const pxPer100mm = ruler.getBoundingClientRect().height;
+  document.body.removeChild(ruler);
+  return pxPer100mm / 100; // px per 1mm
+}
+
+function setAllSheetsFs(fs, scopeWraps){
+  const wraps = scopeWraps || document.querySelectorAll(".form-wrap");
+  wraps.forEach(wrap=>{
+    const sheet = wrap.querySelector ? wrap.querySelector(".sheet") : wrap;
+    if(sheet) sheet.style.setProperty("--fs", fs.toFixed(4));
+  });
+}
+
+function totalWrapsHeightPx(wraps){
+  let total = 0;
+  wraps.forEach(wrap=>{ total += wrap.scrollHeight; });
+  return total;
+}
+
+// Selector elemen UI editor yang TIDAK boleh ikut tercetak/terhitung
+// tingginya. Didaftarkan di JS (bukan cuma diandalkan dari CSS
+// @media print) karena event "beforeprint" TERBUKTI terjadi SEBELUM
+// browser menerapkan stylesheet @media print di sebagian browser
+// (Firefox khususnya) -- kalau cuma andalkan display:none dari CSS,
+// scrollHeight yang diukur di sini akan ikut menghitung tinggi
+// toolbar/menu editor yang sebenarnya tidak akan tercetak.
+const PRINT_HIDE_SELECTOR = [
+  ".toolbar", ".shift-tab-bar", ".format-bar", ".form-head-bar",
+  ".add-form-row", ".row-menu", ".row-menu-wrap", ".row-actions",
+  ".col-resizer", ".date-arrow", ".modal-overlay", ".modal-box",
+  ".col-actions", ".ttd-combo", "table.main tfoot", ".open-popup-row"
+].join(",");
+
+let _hiddenForPrintEls = [];
+let _isHiddenForPrint = false;
+
+function hideEditorUiForPrint(){
+  if(_isHiddenForPrint) return;
+  _isHiddenForPrint = true;
+
+  _hiddenForPrintEls = Array.from(document.querySelectorAll(PRINT_HIDE_SELECTOR));
+  _hiddenForPrintEls.forEach(el=>{
+    el.dataset._prevDisplay = el.style.display;
+    el.style.display = "none";
+  });
+  document.querySelectorAll(".name-print-only").forEach(el=>{
+    el.dataset._prevDisplay = el.style.display;
+    el.style.display = "inline-block";
+  });
+}
+
+function restoreEditorUiAfterPrint(){
+  if(!_isHiddenForPrint) return;
+  _isHiddenForPrint = false;
+
+  _hiddenForPrintEls.forEach(el=>{
+    el.style.display = el.dataset._prevDisplay || "";
+    delete el.dataset._prevDisplay;
+  });
+  document.querySelectorAll(".name-print-only").forEach(el=>{
+    el.style.display = el.dataset._prevDisplay || "";
+    delete el.dataset._prevDisplay;
+  });
+  _hiddenForPrintEls = [];
+}
+
+function fitToOnePage(scopeWraps){
+  hideEditorUiForPrint();
+
+  const wraps = scopeWraps || Array.from(document.querySelectorAll(".form-wrap"));
+  const pxPerMm = mmToPxRatio();
+  const PAGE_H_MM = 297; // A4 portrait
+  const MARGIN_MM = 9;   // sama dengan padding #formsContainer di CSS print
+
+  // SAFETY_MARGIN 5%: menutup selisih kecil rounding/render yang
+  // konsisten muncul antar browser (Chrome vs Firefox terbukti beda
+  // tipis untuk konten identik -- lihat riwayat investigasi).
+  const SAFETY_MARGIN = 0.95;
+  const usableHeightPx = (PAGE_H_MM - MARGIN_MM * 2) * pxPerMm * SAFETY_MARGIN;
+
+  // lo=0.15: batas bawah, form sangat panjang tetap dipaksa 1 halaman
+  // walau jadi sangat kecil (1 halaman MUTLAK, keterbacaan dikompromikan).
+  // hi=1: --fs TIDAK PERNAH membesar melebihi ukuran normal/editor.
+  let lo = 0.15, hi = 1;
+  let bestFs = lo;
+
+  for(let i=0; i<14; i++){
+    const mid = (lo + hi) / 2;
+    setAllSheetsFs(mid, wraps);
+    const heightPx = totalWrapsHeightPx(wraps);
+    if(heightPx > usableHeightPx){
+      hi = mid;
+    } else {
+      bestFs = mid;
+      lo = mid;
+    }
+  }
+  setAllSheetsFs(bestFs, wraps);
+}
+
+function resetAllFsAfterPrint(){
+  document.querySelectorAll(".sheet").forEach(sheet=>{
+    sheet.style.removeProperty("--fs");
+  });
+  restoreEditorUiAfterPrint();
+}
+
+let _fitInProgressOrDone = false;
+function fitToOnePageOnce(){
+  // PENTING: window.print() otomatis memicu event "beforeprint" --
+  // kalau fitToOnePage() didaftarkan di listener itu DAN dipanggil
+  // manual sebelum window.print(), dia akan terpanggil DUA KALI:
+  // panggilan kedua mengukur ulang dari hasil yang SUDAH di-scale oleh
+  // panggilan pertama, menghasilkan --fs yang salah/tertimpa. Guard
+  // flag ini memastikan hanya 1 kali per sesi print, dari sumber mana
+  // pun yang memicunya lebih dulu.
+  if(_fitInProgressOrDone) return;
+  _fitInProgressOrDone = true;
+  fitToOnePage();
+}
+
+window.addEventListener("beforeprint", fitToOnePageOnce);
+window.addEventListener("afterprint", ()=>{
+  resetAllFsAfterPrint();
+  _fitInProgressOrDone = false;
+  restoreHiddenFormWrapsForSingle();
+});
+
+/* ====================================================================
+   PRINT SATU FORM SAJA
+   ------------------------------------------------------------------
+   Dipicu dari tombol "Print Form Ini Saja" di tiap form-head-bar.
+   Form LAIN disembunyikan sementara supaya tidak ikut tercetak/
+   terhitung, lalu fitToOnePage() dijalankan HANYA untuk form yang
+   dipilih -- selalu memaksa 1 halaman, lepas dari mekanisme cetak-
+   semua-form (independen, sesuai keputusan: "form lain tidak ikut
+   diprint, jadi dia lepas dari paksa 1 halaman [global]").
+==================================================================== */
+let _hiddenFormWrapsForSingle = [];
+
+function printSingleForm(fIdx){
+  const allWraps = Array.from(document.querySelectorAll(".form-wrap"));
+  const targetWrap = allWraps[fIdx];
+  if(!targetWrap){ return; }
+
+  _hiddenFormWrapsForSingle = allWraps.filter((w,i)=> i !== fIdx);
+  _hiddenFormWrapsForSingle.forEach(w=>{
+    w.dataset._prevDisplaySingle = w.style.display;
+    w.style.display = "none";
+  });
+
+  // === DIAGNOSTIK SEMENTARA -- HAPUS SETELAH MASALAH KETEMU ===
+  console.log("[printSingleForm] fIdx:", fIdx);
+  console.log("[printSingleForm] total .form-wrap ditemukan:", allWraps.length);
+  console.log("[printSingleForm] jumlah form yang disembunyikan:", _hiddenFormWrapsForSingle.length);
+  console.log("[printSingleForm] display targetWrap:", getComputedStyle(targetWrap).display);
+  _hiddenFormWrapsForSingle.forEach((w,i)=>{
+    console.log(`[printSingleForm] form disembunyikan #${i}, computed display:`, getComputedStyle(w).display);
+  });
+  // === AKHIR DIAGNOSTIK SEMENTARA ===
+
+  _fitInProgressOrDone = true; // cegah beforeprint native menghitung ulang dari semua wrap
+  fitToOnePage([targetWrap]);
+  window.print();
+}
+
+function restoreHiddenFormWrapsForSingle(){
+  _hiddenFormWrapsForSingle.forEach(w=>{
+    w.style.display = w.dataset._prevDisplaySingle || "";
+    delete w.dataset._prevDisplaySingle;
+  });
+  _hiddenFormWrapsForSingle = [];
+}
+
+
+document.getElementById("btnExportShift").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(shiftState, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  a.href = url;
+  a.download = `perintah-langsir_${activeShift}_${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+document.getElementById("btnImportShift").addEventListener("click", ()=>{ document.getElementById("fileImport").click(); });
+document.getElementById("fileImport").addEventListener("change", (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const parsed = JSON.parse(ev.target.result);
+      if(!parsed.forms){ throw new Error("format tidak sesuai (tidak ada 'forms')"); }
+      allShifts[activeShift] = parsed;
+      shiftState = allShifts[activeShift];
+      render();
+    }catch(err){ alert("Gagal membaca file JSON: " + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+/* ============== Modal Edit Keterangan (draggable) ============== */
+
+function openModal(formIndex, blockIndex){
+  modalCtx = { formIndex, blockIndex };
+  const block = shiftState.forms[formIndex].blocks[blockIndex];
+  document.getElementById("modalTitle").textContent = "Edit Keterangan — " + (block.name || "Rangkaian");
+  document.getElementById("modalTextarea").value = rowsToText(block.rows);
+  document.getElementById("modalPosAwal").value = block.posisiAwalPertama || "";
+  document.getElementById("modalOverlay").classList.add("open");
+  document.getElementById("modalBox").classList.add("open");
+  resetModalPosition();
+}
+function closeModal(){
+  document.getElementById("modalOverlay").classList.remove("open");
+  document.getElementById("modalBox").classList.remove("open");
+  modalCtx = { formIndex: null, blockIndex: null };
+}
+function resetModalPosition(){
+  const box = document.getElementById("modalBox");
+  box.style.top = "90px"; box.style.left = "50%"; box.style.transform = "translateX(-50%)";
+}
+document.getElementById("modalClose").addEventListener("click", closeModal);
+document.getElementById("modalOverlay").addEventListener("click", closeModal);
+document.getElementById("modalApply").addEventListener("click", ()=>{
+  if(modalCtx.formIndex === null) return;
+  const form = shiftState.forms[modalCtx.formIndex];
+  const block = form.blocks[modalCtx.blockIndex];
+  const posAwal = document.getElementById("modalPosAwal").value.trim();
+  const text = document.getElementById("modalTextarea").value;
+  block.posisiAwalPertama = posAwal;
+  block.rows = textToRows(text, posAwal);
+
+  const nextBlock = form.blocks[modalCtx.blockIndex+1];
+  if(nextBlock && block.rows.length>0 && !nextBlock.posisiAwalPertama){
+    nextBlock.posisiAwalPertama = block.rows[block.rows.length-1].posAkhir;
+  }
+  closeModal();
+  render();
+});
+
+(function setupDrag(){
+  const head = document.getElementById("modalHead");
+  const box = document.getElementById("modalBox");
+  let dragging = false, offsetX = 0, offsetY = 0;
+  head.addEventListener("mousedown", (e)=>{
+    dragging = true;
+    const rect = box.getBoundingClientRect();
+    offsetX = e.clientX - rect.left; offsetY = e.clientY - rect.top;
+    box.style.transform = "none"; box.style.left = rect.left + "px"; box.style.top = rect.top + "px";
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e)=>{
+    if(!dragging) return;
+    let x = Math.max(0, Math.min(window.innerWidth - box.offsetWidth, e.clientX - offsetX));
+    let y = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - offsetY));
+    box.style.left = x + "px"; box.style.top = y + "px";
+  });
+  document.addEventListener("mouseup", ()=>{ dragging = false; });
+  head.addEventListener("touchstart", (e)=>{
+    const touch = e.touches[0]; dragging = true;
+    const rect = box.getBoundingClientRect();
+    offsetX = touch.clientX - rect.left; offsetY = touch.clientY - rect.top;
+    box.style.transform = "none"; box.style.left = rect.left + "px"; box.style.top = rect.top + "px";
+  }, {passive:true});
+  document.addEventListener("touchmove", (e)=>{
+    if(!dragging) return;
+    const touch = e.touches[0];
+    let x = Math.max(0, Math.min(window.innerWidth - box.offsetWidth, touch.clientX - offsetX));
+    let y = Math.max(0, Math.min(window.innerHeight - 40, touch.clientY - offsetY));
+    box.style.left = x + "px"; box.style.top = y + "px";
+  }, {passive:true});
+  document.addEventListener("touchend", ()=>{ dragging = false; });
+})();
+
+/* ============== Resize kolom (drag header) ============== */
+
+(function setupColResize(){
+  let resizing = null;
+  document.addEventListener("mousedown", e=>{
+    const handle = e.target.closest(".col-resizer");
+    if(!handle) return;
+    const th = handle.closest("th");
+    const table = th.closest("table");
+    resizing = {
+      key: handle.dataset.colkey,
+      startX: e.clientX,
+      tableWidth: table.getBoundingClientRect().width,
+      startWidths: { ...colWidths }
+    };
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", e=>{
+    if(!resizing) return;
+    const deltaPx = e.clientX - resizing.startX;
+    const deltaPct = (deltaPx / resizing.tableWidth) * 100;
+
+    if(resizing.key === "rk"){
+      colWidths.rk = clampPct(resizing.startWidths.rk + deltaPct);
+    } else if(resizing.key === "pos1"){
+      colWidths.pos = clampPct(resizing.startWidths.pos + deltaPct);
+    } else if(resizing.key === "pos2"){
+      colWidths.pos = clampPct(resizing.startWidths.pos + deltaPct);
+    } else if(resizing.key === "urut"){
+      colWidths.urut = clampPct(resizing.startWidths.urut + deltaPct);
+    } else if(resizing.key === "ket"){
+      colWidths.ket = clampPct(resizing.startWidths.ket + deltaPct);
+    }
+    applyColWidths();
+  });
+  document.addEventListener("mouseup", ()=>{
+    if(resizing){ resizing = null; saveAll(); pushHistory(); }
+  });
+  function clampPct(v){ return Math.max(4, Math.min(60, v)); }
+})();
+
+/* ============== Undo/Redo: tombol & keyboard shortcut ============== */
+
+document.getElementById("btnUndo").addEventListener("click", doUndo);
+document.getElementById("btnRedo").addEventListener("click", doRedo);
+
+document.addEventListener("keydown", e=>{
+  const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+  if(!isCtrlOrCmd) return;
+  if(e.key === "z" || e.key === "Z"){
+    if(e.shiftKey){
+      e.preventDefault();
+      doRedo();
+    } else {
+      e.preventDefault();
+      doUndo();
+    }
+  } else if(e.key === "y" || e.key === "Y"){
+    e.preventDefault();
+    doRedo();
+  }
+});
+
+// Mengambil daftar nama/NIPP dari repo GitHub (dikelola lewat halaman input terpisah).
+// Kalau gagal (offline, repo belum ada datanya, dll), TTD tetap memakai TTD_FALLBACK
+// yang sudah diisi di awal -- form tetap bisa dipakai, hanya daftar nama yang lebih sedikit.
+async function loadTTDFromGithub(){
+  try{
+    const res = await fetch(TTD_DATA_URL, { cache: "no-store" });
+    if(!res.ok) return; // diam-diam tetap pakai fallback
+    const json = await res.json();
+    if(!json || !Array.isArray(json.orang)) return;
+    const fresh = {};
+    json.orang.forEach(o=>{
+      if(o && o.nama) fresh[o.nama] = o.nipp || "";
+    });
+    if(Object.keys(fresh).length === 0) return; // data.json kosong -> tetap pakai fallback
+    TTD = fresh;
+    // refresh hanya baris tanda tangan di semua form, tanpa full re-render
+    // (supaya tidak mengganggu fokus/kursor kalau user sedang mengetik di tempat lain)
+    shiftState.forms.forEach((form, fIdx)=>{
+      const tr = document.querySelector(`[data-signrow-for="${fIdx}"]`);
+      if(tr) renderSignRow(form, fIdx, tr);
+    });
+  }catch(e){
+    // gagal terhubung -> diam-diam tetap pakai TTD_FALLBACK, tidak perlu mengganggu user
+  }
+}
+
+/* ============== TAB: INPUT PEGAWAI ============== */
+// Panel ini adalah versi terintegrasi dari halaman inputpegawai yang berdiri sendiri
+// (https://catkaujungtimur.github.io/inputpegawai/). Keduanya membaca & menulis ke
+// repo GitHub yang SAMA (lihat PEGAWAI_REPO_OWNER/NAME di bawah), jadi data yang
+// diisi dari sini atau dari halaman terpisah itu akan selalu sinkron satu sama lain.
+// Token GitHub TIDAK dibagi otomatis antara situs ini dan halaman terpisah itu
+// (beda origin/domain), jadi token perlu disimpan lagi di sini secara terpisah.
+
+const PEGAWAI_REPO_OWNER = "catkaujungtimur";
+const PEGAWAI_REPO_NAME = "inputpegawai";
+const PEGAWAI_DATA_PATH = "data.json";
+const PEGAWAI_LS_TOKEN_KEY = "inputpegawai_pat_v1_embedded";
+
+let pegawaiState = { jabatan: ["PLR","PLR DIPO","SCHOWING","MASINIS","PPKA"], orang: [] };
+let pegawaiSha = null;
+let pegawaiDirty = false;
+let pegawaiInitDone = false;
+
+function pegawaiInitOnce(){
+  if(pegawaiInitDone) return;
+  pegawaiInitDone = true;
+  pegawaiRenderShell();
+  pegawaiWireEvents();
+  pegawaiRenderJabatanOptions();
+  pegawaiRenderTable();
+  pegawaiUpdateStatusBar();
+  pegawaiLoadFromGithub();
+}
+
+function pegawaiRenderShell(){
+  const panel = document.getElementById("pegawaiPanel");
+  panel.innerHTML = `
+    <div class="pegawai-wrap">
+      <div class="toolbar">
+        <div>
+          <h1>Input Data Pegawai</h1>
+          <div class="sub">Nama &middot; NIPP &middot; Jabatan &mdash; sumber data untuk kolom tanda tangan di semua tab Form Perintah Langsir. Tersimpan ke repo GitHub <code>${PEGAWAI_REPO_NAME}</code>, sinkron dengan halaman input terpisah.</div>
+        </div>
+      </div>
+
+      <div class="pg-status-bar" id="pgStatusBar">
+        <span class="pg-status-dot" id="pgStatusDot"></span>
+        <span class="pg-status-msg" id="pgStatusMsg">Memeriksa token tersimpan&hellip;</span>
+        <button class="pg-linklike" id="pgBtnTokenSettings" type="button">Atur token</button>
+      </div>
+
+      <div class="pg-card" id="pgTokenCard" style="display:none;">
+        <h2>Token GitHub</h2>
+        <p class="pg-hint">
+          Token disimpan di browser ini saja (localStorage), tidak dikirim ke server manapun selain langsung ke GitHub.
+          Token yang sudah dipakai di halaman inputpegawai terpisah TIDAK otomatis ikut di sini -- perlu dipaste ulang sekali.
+        </p>
+        <div class="pg-token-row">
+          <input type="password" id="pgInpToken" placeholder="github_pat_...">
+          <button id="pgBtnSaveToken" type="button">Simpan token</button>
+          <button id="pgBtnClearToken" type="button" class="pg-ghost">Hapus token</button>
+        </div>
+        <details class="pg-help">
+          <summary>Cara membuat token</summary>
+          <div class="pg-help-body">
+            1. GitHub &rarr; foto profil &rarr; <b>Settings</b> &rarr; <b>Developer settings</b> &rarr; <b>Personal access tokens</b> &rarr; <b>Fine-grained tokens</b> &rarr; <b>Generate new token</b>.<br>
+            2. <b>Repository access</b>: pilih <i>Only select repositories</i> &rarr; pilih repo <code>${PEGAWAI_REPO_NAME}</code>.<br>
+            3. <b>Permissions</b> &rarr; <b>Repository permissions</b> &rarr; cari <b>Contents</b> &rarr; ubah ke <b>Read and write</b>.<br>
+            4. <b>Generate token</b>, lalu copy token-nya (hanya tampil sekali) dan paste di kolom atas.
+          </div>
+        </details>
+      </div>
+
+      <div class="pg-card">
+        <h2>Tambah Satu Data</h2>
+        <p class="pg-hint">Isi salah satu dulu (NIPP atau Nama), sisanya bisa menyusul &mdash; lalu lengkapi jabatan dan simpan.</p>
+        <div class="pg-form-grid">
+          <div>
+            <label class="pg-field-label">NIPP</label>
+            <input type="text" id="pgInpNipp" placeholder="contoh: 12345" inputmode="numeric">
+          </div>
+          <div>
+            <label class="pg-field-label">Nama</label>
+            <input type="text" id="pgInpNama" placeholder="contoh: PSEUDO EMPEROR" style="text-transform:uppercase;">
+          </div>
+          <div>
+            <label class="pg-field-label">Jabatan</label>
+            <div class="pg-jabatan-row">
+              <select id="pgInpJabatan"></select>
+              <button type="button" class="pg-ghost pg-small" id="pgBtnTambahJabatan" title="Tambah jabatan baru">+ Jabatan</button>
+            </div>
+          </div>
+          <div>
+            <button type="button" id="pgBtnTambahSatu">Tambah</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-card">
+        <h2>Input Massal</h2>
+        <p class="pg-hint">
+          Paste banyak baris sekaligus, format <b>NIPP</b> [tab/koma] <b>NAMA</b> [tab/koma] <b>JABATAN</b> per baris
+          (bisa langsung copy-paste dari Excel/Spreadsheet). Baris pertama boleh berupa header &mdash; otomatis dilewati.
+          Jabatan yang belum dikenal otomatis ditambahkan ke daftar jabatan.
+        </p>
+        <textarea id="pgInpMassal" rows="8" placeholder="NIPP	NAMA	JABATAN
+NIPP	NAMA	JABATAN
+NIPP	NAMA	JABATAN
+NIPP	NAMA	JABATAN"></textarea>
+        <div class="pg-actions-row">
+          <button type="button" id="pgBtnProsesMassal">Proses &amp; Tambahkan</button>
+          <span class="pg-count-pill" id="pgMassalPreviewCount"></span>
+        </div>
+      </div>
+
+      <div class="pg-card">
+        <h2 class="pg-collapsible-head" id="pgDaftarDataHead">
+          <span class="pg-collapse-arrow" id="pgDaftarDataArrow">&#9656;</span> Daftar Data <span class="pg-count-pill" id="pgTotalCount"></span>
+        </h2>
+        <div id="pgDaftarDataBody" style="display:none;">
+          <div class="pg-search-row">
+            <input type="text" id="pgFilterText" placeholder="Cari nama atau NIPP...">
+            <select id="pgFilterJabatan"><option value="">Semua jabatan</option></select>
+          </div>
+          <div id="pgTableWrap"></div>
+          <div class="pg-actions-row">
+            <button type="button" class="pg-danger pg-ghost" id="pgBtnHapusSemua">Hapus semua data</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-card">
+        <h2>Export / Import (cadangan pribadi)</h2>
+        <p class="pg-hint">
+          Simpan salinan data ke file di perangkatmu sebagai jaring pengaman pribadi &mdash; berguna kalau suatu saat
+          data di GitHub perlu dipulihkan. Ini terpisah dari "Simpan ke GitHub" di bawah; export/import TIDAK otomatis
+          mengirim apapun ke GitHub.
+        </p>
+        <div class="pg-actions-row">
+          <button type="button" id="pgBtnExport" class="pg-ghost">Export ke file JSON</button>
+          <button type="button" id="pgBtnImportTrigger" class="pg-ghost">Import dari file JSON</button>
+          <input type="file" id="pgFileImport" accept=".json" style="display:none;">
+        </div>
+      </div>
+
+      <div class="pg-card">
+        <h2>Simpan ke GitHub</h2>
+        <p class="pg-hint">Perubahan di atas baru tersimpan di browser ini. Klik tombol di bawah untuk commit ke repo <code>${PEGAWAI_REPO_NAME}</code> supaya langsung dipakai oleh kolom tanda tangan di semua tab.</p>
+        <div class="pg-actions-row">
+          <button type="button" id="pgBtnSimpanGithub" class="pg-success">Simpan ke GitHub</button>
+          <button type="button" id="pgBtnMuatUlang" class="pg-ghost">Muat ulang dari GitHub</button>
+        </div>
+      </div>
+    </div>
+    <div class="pg-toast-stack" id="pgToastStack"></div>
+  `;
+}
+
+function pegawaiToast(msg, type){
+  const el = document.createElement("div");
+  el.className = "pg-toast" + (type ? " " + type : "");
+  el.textContent = msg;
+  document.getElementById("pgToastStack").appendChild(el);
+  setTimeout(()=>el.remove(), 4200);
+}
+function pegawaiGetToken(){ return localStorage.getItem(PEGAWAI_LS_TOKEN_KEY) || ""; }
+function pegawaiMarkDirty(){ pegawaiDirty = true; pegawaiUpdateStatusBar(); }
+
+function pegawaiUpdateStatusBar(){
+  const dot = document.getElementById("pgStatusDot");
+  const msg = document.getElementById("pgStatusMsg");
+  if(!dot || !msg) return;
+  const token = pegawaiGetToken();
+  if(!token){
+    dot.className = "pg-status-dot";
+    msg.textContent = "Belum ada token GitHub -- data hanya tersimpan di browser ini sampai token diatur.";
+    return;
+  }
+  if(pegawaiDirty){
+    dot.className = "pg-status-dot error";
+    msg.textContent = "Ada perubahan yang belum disimpan ke GitHub. Klik \"Simpan ke GitHub\" di bawah.";
+    return;
+  }
+  dot.className = "pg-status-dot connected";
+  msg.textContent = "Token tersedia. Data sinkron dengan GitHub.";
+}
+
+function pegawaiRenderJabatanOptions(){
+  const sel = document.getElementById("pgInpJabatan");
+  if(!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = pegawaiState.jabatan.map(j=>`<option value="${escapeAttr(j)}">${escapeHtml(j)}</option>`).join("");
+  if(pegawaiState.jabatan.includes(prev)) sel.value = prev;
+
+  const filterSel = document.getElementById("pgFilterJabatan");
+  const prevFilter = filterSel.value;
+  filterSel.innerHTML = `<option value="">Semua jabatan</option>` +
+    pegawaiState.jabatan.map(j=>`<option value="${escapeAttr(j)}">${escapeHtml(j)}</option>`).join("");
+  filterSel.value = prevFilter;
+}
+
+function pegawaiParseMassalLine(line){
+  let parts = line.split("\t").map(s=>s.trim());
+  if(parts.length < 3) parts = line.split(",").map(s=>s.trim());
+  if(parts.length < 3) return null;
+  const [nipp, nama, jabatan] = parts;
+  if(!nipp && !nama) return null;
+  return { nipp: nipp.trim(), nama: nama.trim().toUpperCase(), jabatan: jabatan.trim().toUpperCase() };
+}
+function pegawaiIsHeaderLine(parsed){
+  const s = (parsed.nipp + parsed.nama + parsed.jabatan).toUpperCase();
+  return s.includes("NIPP") && s.includes("NAMA");
+}
+
+function pegawaiRenderTable(){
+  const wrap = document.getElementById("pgTableWrap");
+  if(!wrap) return;
+  const filterText = document.getElementById("pgFilterText").value.trim().toUpperCase();
+  const filterJabatan = document.getElementById("pgFilterJabatan").value;
+
+  const rows = pegawaiState.orang
+    .map((o, idx)=>({ ...o, idx }))
+    .filter(o=>{
+      if(filterJabatan && o.jabatan !== filterJabatan) return false;
+      if(filterText){
+        const hay = (o.nipp + " " + o.nama).toUpperCase();
+        if(!hay.includes(filterText)) return false;
+      }
+      return true;
+    })
+    .sort((a,b)=> a.nama.localeCompare(b.nama));
+
+  document.getElementById("pgTotalCount").textContent = `(${pegawaiState.orang.length} total)`;
+
+  if(rows.length === 0){
+    wrap.innerHTML = `<div class="pg-empty-state">Belum ada data yang cocok. Tambahkan lewat form di atas.</div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table class="pg-data">
+      <thead><tr><th style="width:110px;">NIPP</th><th>Nama</th><th style="width:140px;">Jabatan</th><th style="width:90px;"></th></tr></thead>
+      <tbody>
+        ${rows.map(o => `
+          <tr data-idx="${o.idx}">
+            <td class="pg-nipp">${escapeHtml(o.nipp) || "<span style='color:var(--muted)'>&mdash;</span>"}</td>
+            <td>${escapeHtml(o.nama) || "<span style='color:var(--muted)'>&mdash;</span>"}</td>
+            <td><span class="pg-badge">${escapeHtml(o.jabatan)}</span></td>
+            <td class="pg-col-actions">
+              <button class="pg-ghost pg-small" data-pgaction="edit" data-idx="${o.idx}">Edit</button>
+              <button class="pg-danger pg-ghost pg-small" data-pgaction="del" data-idx="${o.idx}">Hapus</button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function pegawaiWireEvents(){
+  document.getElementById("pgBtnTokenSettings").addEventListener("click", ()=>{
+    const card = document.getElementById("pgTokenCard");
+    card.style.display = card.style.display === "none" ? "block" : "none";
+  });
+  document.getElementById("pgBtnSaveToken").addEventListener("click", ()=>{
+    const v = document.getElementById("pgInpToken").value.trim();
+    if(!v){ pegawaiToast("Token kosong, tidak disimpan.", "error"); return; }
+    localStorage.setItem(PEGAWAI_LS_TOKEN_KEY, v);
+    document.getElementById("pgInpToken").value = "";
+    pegawaiToast("Token disimpan di browser ini.", "success");
+    pegawaiUpdateStatusBar();
+    pegawaiLoadFromGithub();
+  });
+  document.getElementById("pgBtnClearToken").addEventListener("click", ()=>{
+    localStorage.removeItem(PEGAWAI_LS_TOKEN_KEY);
+    pegawaiToast("Token dihapus.");
+    pegawaiUpdateStatusBar();
+  });
+
+  document.getElementById("pgBtnTambahJabatan").addEventListener("click", ()=>{
+    const nama = prompt("Nama jabatan baru:");
+    if(!nama) return;
+    const trimmed = nama.trim().toUpperCase();
+    if(!trimmed) return;
+    if(pegawaiState.jabatan.includes(trimmed)){ pegawaiToast("Jabatan itu sudah ada."); return; }
+    pegawaiState.jabatan.push(trimmed);
+    pegawaiRenderJabatanOptions();
+    document.getElementById("pgInpJabatan").value = trimmed;
+    pegawaiMarkDirty();
+    pegawaiToast(`Jabatan "${trimmed}" ditambahkan.`, "success");
+  });
+
+  document.getElementById("pgBtnTambahSatu").addEventListener("click", ()=>{
+    const nipp = document.getElementById("pgInpNipp").value.trim();
+    const nama = document.getElementById("pgInpNama").value.trim().toUpperCase();
+    const jabatan = document.getElementById("pgInpJabatan").value;
+    if(!nipp && !nama){ pegawaiToast("Isi NIPP atau Nama dulu.", "error"); return; }
+    if(!jabatan){ pegawaiToast("Pilih jabatan dulu.", "error"); return; }
+
+    const dup = pegawaiState.orang.find(o => (nipp && o.nipp === nipp));
+    if(dup){
+      if(!confirm(`NIPP ${nipp} sudah terdaftar atas nama ${dup.nama} (${dup.jabatan}). Timpa data ini?`)) return;
+      dup.nama = nama || dup.nama;
+      dup.jabatan = jabatan;
+    } else {
+      pegawaiState.orang.push({ nipp, nama, jabatan });
+    }
+    document.getElementById("pgInpNipp").value = "";
+    document.getElementById("pgInpNama").value = "";
+    pegawaiMarkDirty();
+    pegawaiRenderTable();
+    pegawaiToast("Ditambahkan.", "success");
+  });
+
+  document.getElementById("pgInpMassal").addEventListener("input", ()=>{
+    const lines = document.getElementById("pgInpMassal").value.split("\n").map(l=>l.trim()).filter(l=>l.length>0);
+    document.getElementById("pgMassalPreviewCount").textContent = lines.length > 0 ? `${lines.length} baris terdeteksi` : "";
+  });
+  document.getElementById("pgBtnProsesMassal").addEventListener("click", ()=>{
+    const raw = document.getElementById("pgInpMassal").value;
+    const lines = raw.split("\n").map(l=>l.trim()).filter(l=>l.length>0);
+    if(lines.length === 0){ pegawaiToast("Tidak ada baris untuk diproses.", "error"); return; }
+
+    let added = 0, updated = 0, skipped = 0, jabatanBaru = [];
+    lines.forEach((line, idx)=>{
+      const parsed = pegawaiParseMassalLine(line);
+      if(!parsed){ skipped++; return; }
+      if(idx === 0 && pegawaiIsHeaderLine(parsed)){ return; }
+      if(!parsed.nipp && !parsed.nama){ skipped++; return; }
+
+      if(parsed.jabatan && !pegawaiState.jabatan.includes(parsed.jabatan)){
+        pegawaiState.jabatan.push(parsed.jabatan);
+        jabatanBaru.push(parsed.jabatan);
+      }
+
+      const existing = parsed.nipp ? pegawaiState.orang.find(o => o.nipp === parsed.nipp) : null;
+      if(existing){
+        existing.nama = parsed.nama || existing.nama;
+        existing.jabatan = parsed.jabatan || existing.jabatan;
+        updated++;
+      } else {
+        pegawaiState.orang.push(parsed);
+        added++;
+      }
+    });
+
+    pegawaiRenderJabatanOptions();
+    pegawaiRenderTable();
+    pegawaiMarkDirty();
+    document.getElementById("pgInpMassal").value = "";
+    document.getElementById("pgMassalPreviewCount").textContent = "";
+
+    let msg = `${added} data ditambahkan, ${updated} diperbarui`;
+    if(skipped) msg += `, ${skipped} baris dilewati (format tidak dikenali)`;
+    if(jabatanBaru.length) msg += `. Jabatan baru: ${jabatanBaru.join(", ")}`;
+    pegawaiToast(msg, "success");
+  });
+
+  document.getElementById("pgFilterText").addEventListener("input", pegawaiRenderTable);
+  document.getElementById("pgFilterJabatan").addEventListener("change", pegawaiRenderTable);
+
+  document.getElementById("pgTableWrap").addEventListener("click", e=>{
+    const btn = e.target.closest("button[data-pgaction]");
+    if(!btn) return;
+    const idx = parseInt(btn.dataset.idx, 10);
+    const o = pegawaiState.orang[idx];
+    if(!o) return;
+
+    if(btn.dataset.pgaction === "del"){
+      if(!confirm(`Hapus data ${o.nama || o.nipp}?`)) return;
+      pegawaiState.orang.splice(idx, 1);
+      pegawaiMarkDirty();
+      pegawaiRenderTable();
+      pegawaiToast("Data dihapus.");
+      return;
+    }
+
+    if(btn.dataset.pgaction === "edit"){
+      const newNipp = prompt("NIPP:", o.nipp) ?? o.nipp;
+      const newNama = (prompt("Nama:", o.nama) ?? o.nama).toUpperCase();
+      const newJabatan = (prompt(`Jabatan (${pegawaiState.jabatan.join(", ")}):`, o.jabatan) ?? o.jabatan).toUpperCase();
+      o.nipp = newNipp.trim();
+      o.nama = newNama.trim();
+      o.jabatan = newJabatan.trim();
+      if(o.jabatan && !pegawaiState.jabatan.includes(o.jabatan)){
+        pegawaiState.jabatan.push(o.jabatan);
+        pegawaiRenderJabatanOptions();
+      }
+      pegawaiMarkDirty();
+      pegawaiRenderTable();
+      pegawaiToast("Data diperbarui.", "success");
+    }
+  });
+
+  document.getElementById("pgBtnHapusSemua").addEventListener("click", ()=>{
+    if(pegawaiState.orang.length === 0) return;
+    if(!confirm(`Hapus SEMUA ${pegawaiState.orang.length} data? Tindakan ini tidak bisa dibatalkan kecuali belum disimpan ke GitHub.`)) return;
+    pegawaiState.orang = [];
+    pegawaiMarkDirty();
+    pegawaiRenderTable();
+    pegawaiToast("Semua data dihapus dari tampilan lokal.");
+  });
+
+  document.getElementById("pgDaftarDataHead").addEventListener("click", ()=>{
+    const body = document.getElementById("pgDaftarDataBody");
+    const arrow = document.getElementById("pgDaftarDataArrow");
+    const isOpen = body.style.display !== "none";
+    body.style.display = isOpen ? "none" : "block";
+    arrow.innerHTML = isOpen ? "&#9656;" : "&#9662;";
+  });
+
+  document.getElementById("pgBtnExport").addEventListener("click", ()=>{
+    pegawaiExportToFile();
+  });
+  document.getElementById("pgBtnImportTrigger").addEventListener("click", ()=>{
+    document.getElementById("pgFileImport").click();
+  });
+  document.getElementById("pgFileImport").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    pegawaiImportFromFile(file);
+    e.target.value = ""; // reset supaya bisa pilih file yang sama lagi nanti
+  });
+
+  document.getElementById("pgBtnSimpanGithub").addEventListener("click", pegawaiSaveToGithub);
+  document.getElementById("pgBtnMuatUlang").addEventListener("click", ()=>{
+    if(pegawaiDirty && !confirm("Ada perubahan lokal yang belum disimpan ke GitHub. Muat ulang akan menimpa perubahan itu. Lanjutkan?")) return;
+    pegawaiLoadFromGithub();
+  });
+}
+
+function pegawaiExportToFile(){
+  const blob = new Blob([JSON.stringify(pegawaiState, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const d = new Date();
+  const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  a.href = url;
+  a.download = `data-pegawai_${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  pegawaiToast("File JSON diunduh.", "success");
+}
+
+function pegawaiImportFromFile(file){
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const parsed = JSON.parse(ev.target.result);
+      if(!parsed || !Array.isArray(parsed.orang)){ throw new Error("format tidak sesuai (tidak ada 'orang')"); }
+      if(!confirm(`Import akan MENGGANTI seluruh data yang sedang tampil (${pegawaiState.orang.length} data) dengan isi file ini (${parsed.orang.length} data). Perubahan ini belum tersimpan ke GitHub sampai kamu klik "Simpan ke GitHub". Lanjutkan?`)) return;
+      pegawaiState = {
+        jabatan: Array.isArray(parsed.jabatan) && parsed.jabatan.length ? parsed.jabatan : ["PLR","PLR DIPO","SCHOWING","MASINIS","PPKA"],
+        orang: parsed.orang
+      };
+      pegawaiRenderJabatanOptions();
+      pegawaiRenderTable();
+      pegawaiMarkDirty();
+      pegawaiToast(`${parsed.orang.length} data berhasil di-import dari file. Klik "Simpan ke GitHub" untuk menyimpannya secara permanen.`, "success");
+    }catch(err){
+      pegawaiToast("Gagal membaca file JSON: " + err.message, "error");
+    }
+  };
+  reader.readAsText(file);
+}
+
+async function pegawaiLoadFromGithub(){
+  const token = pegawaiGetToken();
+  const url = `https://api.github.com/repos/${PEGAWAI_REPO_OWNER}/${PEGAWAI_REPO_NAME}/contents/${PEGAWAI_DATA_PATH}`;
+  try{
+    const res = await fetch(url, {
+      headers: token ? { "Authorization": `Bearer ${token}`, "Accept":"application/vnd.github+json" } : { "Accept":"application/vnd.github+json" }
+    });
+    if(res.status === 404){
+      pegawaiToast("data.json belum ada di repo -- akan dibuat saat pertama kali Simpan ke GitHub.", "");
+      pegawaiSha = null;
+      return;
+    }
+    if(!res.ok){
+      pegawaiToast(`Gagal memuat dari GitHub (${res.status}). Memakai data lokal.`, "error");
+      return;
+    }
+    const json = await res.json();
+    pegawaiSha = json.sha;
+    const content = decodeURIComponent(escape(atob(json.content)));
+    const parsed = JSON.parse(content);
+    if(parsed && Array.isArray(parsed.orang)){
+      pegawaiState = parsed;
+      pegawaiDirty = false;
+      pegawaiRenderJabatanOptions();
+      pegawaiRenderTable();
+      pegawaiUpdateStatusBar();
+      pegawaiToast("Data dimuat dari GitHub.", "success");
+      // data pegawai baru juga relevan utk kolom tanda tangan form langsir -- refresh juga.
+      pegawaiSyncIntoTTD();
+    }
+  }catch(e){
+    pegawaiToast("Gagal terhubung ke GitHub. Memakai data lokal (browser ini).", "error");
+  }
+}
+
+async function pegawaiSaveToGithub(){
+  const token = pegawaiGetToken();
+  if(!token){
+    pegawaiToast("Belum ada token GitHub. Klik \"Atur token\" dulu.", "error");
+    document.getElementById("pgTokenCard").style.display = "block";
+    return;
+  }
+  const btn = document.getElementById("pgBtnSimpanGithub");
+  btn.disabled = true;
+  btn.textContent = "Menyimpan...";
+  try{
+    const url = `https://api.github.com/repos/${PEGAWAI_REPO_OWNER}/${PEGAWAI_REPO_NAME}/contents/${PEGAWAI_DATA_PATH}`;
+    const body = {
+      message: `Update data pegawai (${new Date().toISOString()})`,
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(pegawaiState, null, 2)))),
+    };
+    if(pegawaiSha) body.sha = pegawaiSha;
+
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    if(!res.ok){
+      const errJson = await res.json().catch(()=>({}));
+      throw new Error(errJson.message || `HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    pegawaiSha = json.content ? json.content.sha : pegawaiSha;
+    pegawaiDirty = false;
+    pegawaiUpdateStatusBar();
+    pegawaiToast("Tersimpan ke GitHub.", "success");
+    pegawaiSyncIntoTTD();
+  }catch(e){
+    pegawaiToast("Gagal menyimpan ke GitHub: " + e.message, "error");
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "Simpan ke GitHub";
+  }
+}
+
+// Setelah data pegawai berubah (load/simpan), langsung perbarui TTD yang dipakai
+// kolom tanda tangan di form langsir -- tanpa perlu reload halaman.
+function pegawaiSyncIntoTTD(){
+  const fresh = {};
+  pegawaiState.orang.forEach(o=>{
+    if(o && o.nama) fresh[o.nama] = o.nipp || "";
+  });
+  if(Object.keys(fresh).length === 0) return;
+  TTD = fresh;
+  if(shiftState){
+    shiftState.forms.forEach((form, fIdx)=>{
+      const tr = document.querySelector(`[data-signrow-for="${fIdx}"]`);
+      if(tr) renderSignRow(form, fIdx, tr);
+    });
+  }
+}
+
+
+/* =========================================================
+   TAB: INPUT WESEL
+   Mengatur data emplasemen yang dipakai form langsir di
+   Dinas Malam / Siang / Pagi: posisi awal & akhir di jalur,
+   urutan pergerakan langsir, dan wesel yang dilalui.
+   Perubahan langsung dipakai form (lookupRute membaca WESEL
+   yang sama) dan tersimpan otomatis di browser ini.
+   ========================================================= */
+let weselInited = false;
+let weselFilter = "";
+
+function weselToast(msg, type){
+  let stack = document.getElementById("weselToastStack");
+  if(!stack){
+    stack = document.createElement("div");
+    stack.id = "weselToastStack";
+    stack.className = "wsl-toast-stack";
+    document.body.appendChild(stack);
+  }
+  const el = document.createElement("div");
+  el.className = "wsl-toast" + (type ? " " + type : "");
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(()=>el.remove(), 4200);
+}
+
+function weselNaturalCompare(a, b){
+  return String(a).localeCompare(String(b), undefined, { numeric:true, sensitivity:"base" });
+}
+function weselPosisiList(){
+  const set = new Set();
+  WESEL.rute.forEach(r => { if(r[0]) set.add(r[0]); if(r[1]) set.add(r[1]); });
+  if(WESEL.posisiAwalDefault) set.add(WESEL.posisiAwalDefault);
+  return [...set].sort(weselNaturalCompare);
+}
+function weselUpdateDatalist(){
+  const dl = document.getElementById("weselPosList");
+  if(!dl) return;
+  dl.innerHTML = weselPosisiList().map(p => `<option value="${escapeAttr(p)}"></option>`).join("");
+}
+
+// Dipanggil setiap data wesel berubah: form langsir langsung memakai data baru.
+function weselCommit(){
+  rebuildRuteIndex();
+  saveWeselLocal();
+  weselUpdateDatalist();
+  weselRefreshSummary();
+  weselRefreshRowFlags();
+}
+
+function weselPairCounts(){
+  const counts = {};
+  WESEL.rute.forEach(r => {
+    if(r[0] && r[1]){ const k = r[0] + "|" + r[1]; counts[k] = (counts[k] || 0) + 1; }
+  });
+  return counts;
+}
+function weselRowClass(r, counts){
+  if(!r[0] || !r[1]) return "wsl-empty";
+  return counts[r[0] + "|" + r[1]] > 1 ? "wsl-dup" : "";
+}
+
+function weselInitOnce(){
+  if(weselInited){ return; }
+  weselInited = true;
+  weselRender();
+  weselWireEvents();
+}
+
+function weselRender(){
+  const panel = document.getElementById("weselPanel");
+  panel.innerHTML = `
+    <div class="wsl-wrap">
+      <h2 class="wsl-title">Input Wesel</h2>
+      <div class="wsl-sub">
+        Atur emplasemen stasiun ini: posisi awal dan posisi akhir di jalur, urutan pergerakan langsir,
+        dan wesel yang harus dilalui. Perubahan langsung dipakai oleh form Dinas Malam, Siang, dan Pagi.
+        Bawaan awal adalah pengaturan Ketapang.
+      </div>
+
+      <div class="wsl-card">
+        <h3>Identitas Stasiun</h3>
+        <p class="wsl-hint">Dipakai sebagai isian awal pada form langsir yang baru dibuat.</p>
+        <div class="wsl-grid">
+          <div>
+            <label class="wsl-lbl" for="wslEmplasemen">Nama Emplasemen</label>
+            <input type="text" id="wslEmplasemen" value="${escapeAttr(WESEL.emplasemen)}" style="text-transform:uppercase;">
+          </div>
+          <div>
+            <label class="wsl-lbl" for="wslKode">Kode Stasiun</label>
+            <input type="text" id="wslKode" value="${escapeAttr(WESEL.kodeStasiun)}" style="text-transform:uppercase;">
+          </div>
+          <div>
+            <label class="wsl-lbl" for="wslPosAwal">Posisi Awal Pertama</label>
+            <input type="text" id="wslPosAwal" list="weselPosList" value="${escapeAttr(WESEL.posisiAwalDefault)}" style="text-transform:uppercase;">
+          </div>
+        </div>
+        <div class="wsl-row">
+          <button type="button" data-act="apply-existing">Terapkan ke form yang sudah ada</button>
+          <span class="wsl-status">Mengganti nama emplasemen, kode stasiun, dan catatan kaki pada semua form di ketiga dinas.</span>
+        </div>
+      </div>
+
+      <div class="wsl-card">
+        <h3>Rute &amp; Urutan Pergerakan Langsir</h3>
+        <p class="wsl-hint">
+          Satu baris = satu perpindahan loko dari <b>Posisi Awal Di Jalur</b> ke <b>Posisi Akhir Di Jalur</b>.
+          Isi <b>Urutan Pergerakan</b> dengan nama gerakannya (contoh <code>DL-D1</code>) dan <b>Wesel</b>
+          dengan nomor wesel yang dilalui, dipisah koma (contoh <code>30A,12,11A,28A</code>).
+          Baris merah muda belum lengkap, baris kuning berarti pasangan posisinya ganda.
+        </p>
+        <div class="wsl-search">
+          <input type="text" id="wslFilter" placeholder="Cari posisi, urutan, atau wesel..." value="${escapeAttr(weselFilter)}">
+          <span class="wsl-count" id="wslCount"></span>
+        </div>
+        <div class="wsl-table-scroll" id="wslScroll">
+          <table class="wsl-table">
+            <thead><tr>
+              <th>#</th>
+              <th style="width:17%;">Posisi Awal Di Jalur</th>
+              <th style="width:17%;">Posisi Akhir Di Jalur</th>
+              <th style="width:26%;">Urutan Pergerakan</th>
+              <th>Wesel Yang Dilalui</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="wslTbody"></tbody>
+          </table>
+        </div>
+        <div class="wsl-row">
+          <button type="button" class="primary" data-act="add">+ Tambah Baris</button>
+          <button type="button" data-act="toggle-bulk">Input Massal</button>
+        </div>
+        <div id="wslBulkBox" style="display:none; margin-top:12px;">
+          <p class="wsl-hint" style="margin-bottom:6px;">
+            Tempel banyak baris sekaligus (bisa langsung dari Excel/Spreadsheet). Format per baris:
+            <code>AWAL</code> [tab/koma] <code>AKHIR</code> [tab/koma] <code>URUTAN</code> [tab/koma] <code>WESEL</code>.
+            Pasangan awal-akhir yang sudah ada akan diperbarui.
+          </p>
+          <textarea id="wslBulk" rows="6" placeholder="DL&#9;D1&#9;DL-D1&#9;30A,12,11A,28A"></textarea>
+          <div class="wsl-row"><button type="button" data-act="apply-bulk">Proses &amp; Tambahkan</button></div>
+        </div>
+        <div class="wsl-note">Posisi yang terdaftar (otomatis dari tabel di atas, juga jadi saran saat mengetik di form):</div>
+        <div class="wsl-chips" id="wslChips"></div>
+      </div>
+
+      <div class="wsl-card">
+        <h3>Catatan Kaki Bawaan</h3>
+        <p class="wsl-hint">Keterangan singkatan di bagian bawah form (misalnya arti W, DL, D1). Dipakai untuk form yang baru dibuat.</p>
+        <textarea id="wslFootnote" rows="4">${escapeHtml(WESEL.footnote)}</textarea>
+      </div>
+
+      <div class="wsl-card">
+        <h3>Simpan &amp; Muat Pengaturan</h3>
+        <p class="wsl-hint">
+          Perubahan tersimpan otomatis di browser ini. Untuk memindahkan pengaturan ke komputer atau stasiun lain,
+          simpan ke file lalu muat file itu di sana.
+        </p>
+        <div class="wsl-row">
+          <button type="button" class="primary" data-act="save-file">Simpan Pengaturan Wesel</button>
+          <button type="button" data-act="load-file">Muat Pengaturan Wesel</button>
+          <input type="file" id="wslFile" accept=".json,application/json" style="display:none;">
+          <span class="wsl-spacer"></span>
+          <button type="button" class="ghost" data-act="reset-default">Kembalikan ke bawaan (Ketapang)</button>
+        </div>
+        <div class="wsl-note" id="wslSummary"></div>
+      </div>
+    </div>
+  `;
+  weselRenderRows();
+  weselRefreshSummary();
+}
+
+function weselRenderRows(){
+  const tbody = document.getElementById("wslTbody");
+  if(!tbody) return;
+  const q = weselFilter.trim().toUpperCase();
+  const counts = weselPairCounts();
+  let shown = 0;
+  let html = "";
+  WESEL.rute.forEach((r, i)=>{
+    if(q && !r.join(" ").toUpperCase().includes(q)) return;
+    shown++;
+    html += `<tr data-i="${i}" class="${weselRowClass(r, counts)}">
+      <td class="wsl-no">${i+1}</td>
+      <td><input type="text" data-col="0" list="weselPosList" value="${escapeAttr(r[0])}" placeholder="DL" style="text-transform:uppercase;"></td>
+      <td><input type="text" data-col="1" list="weselPosList" value="${escapeAttr(r[1])}" placeholder="D1" style="text-transform:uppercase;"></td>
+      <td><input type="text" data-col="2" value="${escapeAttr(r[2])}" placeholder="DL-D1" style="text-transform:uppercase;"></td>
+      <td><input type="text" data-col="3" value="${escapeAttr(r[3])}" placeholder="30A,12,11A,28A" style="text-transform:uppercase;"></td>
+      <td class="wsl-del"><button type="button" class="wsl-del-btn" data-act="del" data-i="${i}" title="Hapus baris ini">&times;</button></td>
+    </tr>`;
+  });
+  tbody.innerHTML = html || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:22px;">Tidak ada baris yang cocok.</td></tr>`;
+  const cnt = document.getElementById("wslCount");
+  if(cnt) cnt.textContent = q ? `${shown} dari ${WESEL.rute.length} baris` : `${WESEL.rute.length} baris`;
+}
+
+function weselRefreshRowFlags(){
+  const tbody = document.getElementById("wslTbody");
+  if(!tbody) return;
+  const counts = weselPairCounts();
+  tbody.querySelectorAll("tr[data-i]").forEach(tr=>{
+    const r = WESEL.rute[parseInt(tr.dataset.i, 10)];
+    if(r) tr.className = weselRowClass(r, counts);
+  });
+}
+
+function weselRefreshSummary(){
+  const chips = document.getElementById("wslChips");
+  if(chips){
+    chips.innerHTML = weselPosisiList().map(p => `<span class="wsl-chip">${escapeHtml(p)}</span>`).join("");
+  }
+  const sum = document.getElementById("wslSummary");
+  if(sum){
+    sum.textContent = `Pengaturan aktif: ${WESEL.emplasemen || "-"} (${WESEL.kodeStasiun || "-"}), ${WESEL.rute.length} rute, ${weselPosisiList().length} posisi.`;
+  }
+  const cnt = document.getElementById("wslCount");
+  if(cnt && !weselFilter.trim()) cnt.textContent = `${WESEL.rute.length} baris`;
+}
+
+function weselCleanCol(col, value){
+  const v = String(value || "");
+  if(col === 2) return v.trim().toUpperCase();
+  return v.replace(/\s+/g, "").toUpperCase();
+}
+
+function weselWireEvents(){
+  const panel = document.getElementById("weselPanel");
+
+  panel.addEventListener("input", e=>{
+    const t = e.target;
+    if(t.id === "wslFilter"){ weselFilter = t.value; weselRenderRows(); return; }
+    if(t.id === "wslEmplasemen"){ WESEL.emplasemen = t.value.trim().toUpperCase(); weselCommit(); return; }
+    if(t.id === "wslKode"){ WESEL.kodeStasiun = t.value.trim().toUpperCase(); weselCommit(); return; }
+    if(t.id === "wslPosAwal"){ WESEL.posisiAwalDefault = t.value.trim().toUpperCase(); weselCommit(); return; }
+    if(t.id === "wslFootnote"){ WESEL.footnote = t.value; saveWeselLocal(); return; }
+    if(t.dataset && t.dataset.col !== undefined){
+      const tr = t.closest("tr[data-i]");
+      if(!tr) return;
+      const i = parseInt(tr.dataset.i, 10);
+      const col = parseInt(t.dataset.col, 10);
+      if(!WESEL.rute[i]) return;
+      WESEL.rute[i][col] = weselCleanCol(col, t.value);
+      weselCommit();
+    }
+  });
+
+  // Rapikan tampilan (huruf besar, tanpa spasi) setelah selesai mengetik.
+  panel.addEventListener("change", e=>{
+    const t = e.target;
+    if(t.id === "wslFile"){
+      const file = t.files && t.files[0];
+      if(file) weselImportFile(file);
+      t.value = "";
+      return;
+    }
+    if(t.dataset && t.dataset.col !== undefined){
+      const tr = t.closest("tr[data-i]");
+      if(!tr) return;
+      const r = WESEL.rute[parseInt(tr.dataset.i, 10)];
+      if(r) t.value = r[parseInt(t.dataset.col, 10)];
+    }
+    if(t.id === "wslEmplasemen") t.value = WESEL.emplasemen;
+    if(t.id === "wslKode") t.value = WESEL.kodeStasiun;
+    if(t.id === "wslPosAwal") t.value = WESEL.posisiAwalDefault;
+  });
+
+  panel.addEventListener("click", e=>{
+    const btn = e.target.closest("[data-act]");
+    if(!btn) return;
+    const act = btn.dataset.act;
+
+    if(act === "del"){
+      const i = parseInt(btn.dataset.i, 10);
+      if(!WESEL.rute[i]) return;
+      WESEL.rute.splice(i, 1);
+      weselCommit();
+      weselRenderRows();
+      return;
+    }
+    if(act === "add"){
+      weselFilter = "";
+      const f = document.getElementById("wslFilter");
+      if(f) f.value = "";
+      WESEL.rute.push(["", "", "", ""]);
+      weselCommit();
+      weselRenderRows();
+      const scroll = document.getElementById("wslScroll");
+      if(scroll) scroll.scrollTop = scroll.scrollHeight;
+      const rows = document.querySelectorAll("#wslTbody tr[data-i]");
+      const last = rows[rows.length - 1];
+      if(last){ const inp = last.querySelector("input"); if(inp) inp.focus(); }
+      return;
+    }
+    if(act === "toggle-bulk"){
+      const box = document.getElementById("wslBulkBox");
+      box.style.display = box.style.display === "none" ? "" : "none";
+      return;
+    }
+    if(act === "apply-bulk"){ weselApplyBulk(); return; }
+    if(act === "apply-existing"){ weselApplyToExistingForms(); return; }
+    if(act === "save-file"){ weselExportFile(); return; }
+    if(act === "load-file"){ document.getElementById("wslFile").click(); return; }
+    if(act === "reset-default"){
+      if(!confirm("Kembalikan semua pengaturan wesel ke bawaan Ketapang? Pengaturan yang sekarang akan hilang kecuali sudah disimpan ke file.")) return;
+      WESEL = defaultWeselSettings();
+      weselCommit();
+      weselRender();
+      weselToast("Pengaturan wesel dikembalikan ke bawaan Ketapang.", "success");
+    }
+  });
+}
+
+function weselParseBulkLine(line){
+  let parts;
+  if(line.indexOf("\t") !== -1){
+    parts = line.split("\t").map(p => p.trim());
+  } else {
+    // Wesel sendiri berisi koma, jadi hanya 3 koma pertama yang jadi pemisah kolom.
+    const raw = line.split(",");
+    if(raw.length < 3) return null;
+    parts = [raw[0].trim(), raw[1].trim(), raw[2].trim(), raw.slice(3).join(",").trim()];
+  }
+  if(parts.length < 2 || !parts[0] || !parts[1]) return null;
+  while(parts.length < 4) parts.push("");
+  return [
+    weselCleanCol(0, parts[0]),
+    weselCleanCol(1, parts[1]),
+    weselCleanCol(2, parts[2]),
+    weselCleanCol(3, parts.slice(3).join(","))
+  ];
+}
+
+function weselApplyBulk(){
+  const ta = document.getElementById("wslBulk");
+  const lines = ta.value.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+  if(lines.length === 0){ weselToast("Tidak ada baris untuk diproses.", "error"); return; }
+  let added = 0, updated = 0, skipped = 0;
+  lines.forEach((line, idx)=>{
+    const row = weselParseBulkLine(line);
+    if(!row){ skipped++; return; }
+    if(idx === 0 && /POSISI|AWAL/.test(row[0]) && /AKHIR/.test(row[1])) return; // baris header
+    const existing = WESEL.rute.find(r => r[0] === row[0] && r[1] === row[1]);
+    if(existing){ existing[2] = row[2]; existing[3] = row[3]; updated++; }
+    else { WESEL.rute.push(row); added++; }
+  });
+  weselCommit();
+  weselRenderRows();
+  ta.value = "";
+  let msg = `${added} baris ditambahkan, ${updated} diperbarui`;
+  if(skipped) msg += `, ${skipped} baris dilewati (format tidak dikenali)`;
+  weselToast(msg + ".", skipped && !added && !updated ? "error" : "success");
+}
+
+function weselApplyToExistingForms(){
+  let total = 0;
+  SHIFTS.forEach(s => { if(allShifts[s.id]) total += allShifts[s.id].forms.length; });
+  if(total === 0){ weselToast("Belum ada form yang bisa diperbarui.", "error"); return; }
+  if(!confirm(`Ganti nama emplasemen, kode stasiun, dan catatan kaki pada ${total} form yang sudah ada (Malam, Siang, Pagi) dengan pengaturan di tab ini?`)) return;
+  SHIFTS.forEach(s=>{
+    const st = allShifts[s.id];
+    if(!st) return;
+    st.forms.forEach(f=>{
+      f.inpEmplasemen = WESEL.emplasemen;
+      f.inpKodeKtg = WESEL.kodeStasiun;
+      f.footnote = WESEL.footnote;
+    });
+  });
+  saveAll();
+  weselToast(`${total} form diperbarui.`, "success");
+}
+
+function weselExportFile(){
+  saveWeselLocal();
+  const payload = Object.assign({ jenis: "pengaturan-wesel", versi: 1, disimpan: new Date().toISOString() }, WESEL);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const d = new Date();
+  const tgl = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const slug = (WESEL.emplasemen || "stasiun").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "stasiun";
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `pengaturan-wesel_${slug}_${tgl}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  weselToast("Pengaturan wesel disimpan ke file.", "success");
+}
+
+function weselImportFile(file){
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const parsed = JSON.parse(ev.target.result);
+      const norm = normalizeWeselSettings(parsed);
+      if(!norm || norm.rute.length === 0) throw new Error("file tidak berisi data rute wesel");
+      if(!confirm(`Muat pengaturan ${norm.emplasemen} (${norm.rute.length} rute)? Pengaturan yang sedang aktif (${WESEL.emplasemen}, ${WESEL.rute.length} rute) akan diganti.`)) return;
+      WESEL = norm;
+      weselCommit();
+      weselRender();
+      weselToast(`Pengaturan ${norm.emplasemen} dimuat (${norm.rute.length} rute).`, "success");
+    }catch(err){
+      weselToast("Gagal memuat file: " + err.message, "error");
+    }
+  };
+  reader.readAsText(file);
+}
+
+
+loadAll();
+weselUpdateDatalist();
+renderTabs();
+updatePanelVisibility();
+if(!isSpecialTab(activeShift)){ render(); }
+loadTTDFromGithub();
+pushHistory(); // simpan state awal sebagai titik undo paling awal
+</script>
+</body>
+</html>
