@@ -30,7 +30,7 @@
 
   /* tab bawaan tiap program disembunyikan -- diganti menu utama di atas */
   #formRoot .tab-left{ display:none !important; }
-  #formRoot .shift-tab-bar{ justify-content:flex-end !important; }
+  #formRoot .shift-tab-bar{ display:none !important; }
   #lapkaRoot .tab-bar{ display:none !important; }
   #formRoot > .app, #lapkaRoot > .app{ padding-top:0; }
 
@@ -93,6 +93,17 @@
   #formRoot .format-bar .grp{ display:flex; align-items:center; gap:5px; }
   #formRoot .format-bar label{ color:var(--muted); }
   #formRoot .format-bar select{ font-size:11px; padding:2px 4px; border:1px solid var(--muted); border-radius:2px; }
+
+  /* Kartu header form dinas: judul + tombol aksi + pengaturan font dalam satu kotak penuh */
+  #formRoot .form-head-card{ background:#fff; border:1px solid var(--ink); border-radius:6px; padding:14px 16px; margin-bottom:16px; }
+  #formRoot .form-head-card .toolbar{ margin-bottom:0; align-items:center; gap:14px; }
+  #formRoot .form-head-card .toolbar .sub{ max-width:540px; line-height:1.5; }
+  #formRoot .form-head-card .btns{ align-items:center; }
+  #formRoot .form-head-card button{ padding:7px 14px; font-size:12px; }
+  #formRoot .form-head-card button.tiny{ border-color:var(--ink); color:var(--ink); }
+  #formRoot .form-head-card .format-bar{ background:transparent; border:none; border-top:1px solid var(--border); margin-top:12px; padding:12px 0 0; font-size:12px; gap:14px; }
+  #formRoot .form-head-card .format-bar select{ width:auto; padding:5px 8px; font-size:12px; border:1px solid var(--border); border-radius:5px; background:var(--panel); }
+  #formRoot .form-head-card .format-bar .shift-actions{ margin-left:auto; padding:0; }
 
   #formRoot .form-wrap{ margin-bottom:26px; }
   /* CATATAN: TIDAK ADA page-break-before:always di sini dengan sengaja.
@@ -285,7 +296,7 @@
     body{ background:#fff; padding:0; margin:0; }
     #formRoot .app{ max-width:none !important; margin:0 !important; }
     #formRoot #formsContainer{ padding:9mm; box-sizing:border-box; }
-    #formRoot .toolbar, #formRoot .shift-tab-bar, #formRoot .format-bar, #formRoot .form-head-bar{ display:none !important; }
+    #formRoot .form-head-card, #formRoot .toolbar, #formRoot .shift-tab-bar, #formRoot .format-bar, #formRoot .form-head-bar{ display:none !important; }
     #formRoot .sheet{ border:none; padding:calc(20px * var(--fs)) calc(26px * var(--fs)); }
     #formRoot .form-wrap{ margin:0 !important; }
     #formRoot .row-actions, #formRoot .open-popup-row, #formRoot .row-menu-wrap, #formRoot .add-form-row, #formRoot table.main tfoot{ display:none !important; }
@@ -787,12 +798,10 @@
     <div class="tab-left">
       <div class="shift-tabs" id="shiftTabs"></div>
     </div>
-    <div class="shift-actions" id="shiftActionsNormal">
-      <button id="btnReset" class="ghost small">Reset shift ini</button>
-    </div>
   </div>
 
   <div id="formLangsirUi">
+    <div class="form-head-card">
     <div class="toolbar">
       <div>
         <h1>Form Perintah Langsir &mdash; Generator</h1>
@@ -820,6 +829,10 @@
       <div class="grp">
         <button id="btnResetColWidths" class="ghost small">Reset Lebar Kolom</button>
       </div>
+      <div class="shift-actions" id="shiftActionsNormal">
+        <button id="btnReset" class="ghost small">Reset shift ini</button>
+      </div>
+    </div>
     </div>
 
     <div id="formsContainer"></div>
@@ -2266,7 +2279,7 @@ function totalWrapsHeightPx(wraps){
 // scrollHeight yang diukur di sini akan ikut menghitung tinggi
 // toolbar/menu editor yang sebenarnya tidak akan tercetak.
 const PRINT_HIDE_SELECTOR = [
-  ".toolbar", ".shift-tab-bar", ".format-bar", ".form-head-bar",
+  ".form-head-card", ".toolbar", ".shift-tab-bar", ".format-bar", ".form-head-bar",
   ".add-form-row", ".row-menu", ".row-menu-wrap", ".row-actions",
   ".col-resizer", ".date-arrow", ".modal-overlay", ".modal-box",
   ".col-actions", ".ttd-combo", "table.main tfoot", ".open-popup-row"
@@ -2591,26 +2604,35 @@ document.addEventListener("keydown", e=>{
 // Kalau gagal (offline, repo belum ada datanya, dll), TTD tetap memakai TTD_FALLBACK
 // yang sudah diisi di awal -- form tetap bisa dipakai, hanya daftar nama yang lebih sedikit.
 async function loadTTDFromGithub(){
-  try{
-    const res = await fetch(TTD_DATA_URL, { cache: "no-store" });
-    if(!res.ok) return; // diam-diam tetap pakai fallback
-    const json = await res.json();
-    if(!json || !Array.isArray(json.orang)) return;
-    const fresh = {};
-    json.orang.forEach(o=>{
-      if(o && o.nama) fresh[o.nama] = o.nipp || "";
-    });
-    if(Object.keys(fresh).length === 0) return; // data.json kosong -> tetap pakai fallback
-    TTD = fresh;
-    // refresh hanya baris tanda tangan di semua form, tanpa full re-render
-    // (supaya tidak mengganggu fokus/kursor kalau user sedang mengetik di tempat lain)
-    shiftState.forms.forEach((form, fIdx)=>{
-      const tr = document.querySelector(`[data-signrow-for="${fIdx}"]`);
-      if(tr) renderSignRow(form, fIdx, tr);
-    });
-  }catch(e){
-    // gagal terhubung -> diam-diam tetap pakai TTD_FALLBACK, tidak perlu mengganggu user
+  // Jika ada perubahan Simpan Lokal yang belum di-Simpan Global, daftar lokal itulah yang dipakai
+  // untuk saran nama di kolom tanda tangan. Kalau tidak, ambil data global (data.json).
+  let orang = null;
+  const lokal = (typeof pegawaiReadLocal === "function") ? pegawaiReadLocal() : null;
+  if(lokal && lokal.dirty){
+    orang = lokal.state.orang;
+  } else {
+    try{
+      const res = await fetch(TTD_DATA_URL, { cache: "no-store" });
+      if(!res.ok) return; // diam-diam tetap pakai fallback
+      const json = await res.json();
+      if(!json || !Array.isArray(json.orang)) return;
+      orang = json.orang;
+    }catch(e){
+      return; // gagal terhubung -> diam-diam tetap pakai TTD_FALLBACK
+    }
   }
+  const fresh = {};
+  orang.forEach(o=>{
+    if(o && o.nama) fresh[o.nama] = o.nipp || "";
+  });
+  if(Object.keys(fresh).length === 0) return; // kosong -> tetap pakai fallback
+  TTD = fresh;
+  // refresh hanya baris tanda tangan di semua form, tanpa full re-render
+  // (supaya tidak mengganggu fokus/kursor kalau user sedang mengetik di tempat lain)
+  shiftState.forms.forEach((form, fIdx)=>{
+    const tr = document.querySelector(`[data-signrow-for="${fIdx}"]`);
+    if(tr) renderSignRow(form, fIdx, tr);
+  });
 }
 
 /* ============== TAB: INPUT PEGAWAI ============== */
@@ -2633,6 +2655,7 @@ const PEGAWAI_REPO_OWNER = PEGAWAI_REPO.owner;
 const PEGAWAI_REPO_NAME = PEGAWAI_REPO.name;
 const PEGAWAI_DATA_PATH = "data.json";
 const PEGAWAI_LS_TOKEN_KEY = "inputpegawai_pat_v1_embedded";
+const PEGAWAI_LS_DATA_KEY = "pegawai_lokal_v1";
 
 let pegawaiState = { jabatan: ["PLR","PLR DIPO","SCHOWING","MASINIS","PPKA"], orang: [] };
 let pegawaiSha = null;
@@ -2642,6 +2665,8 @@ let pegawaiInitDone = false;
 function pegawaiInitOnce(){
   if(pegawaiInitDone) return;
   pegawaiInitDone = true;
+  const lokal = pegawaiReadLocal();
+  if(lokal){ pegawaiState = lokal.state; pegawaiDirty = !!lokal.dirty; }
   pegawaiRenderShell();
   pegawaiWireEvents();
   pegawaiRenderJabatanOptions();
@@ -2657,7 +2682,7 @@ function pegawaiRenderShell(){
       <div class="toolbar">
         <div>
           <h1>Input Data Pegawai</h1>
-          <div class="sub">Nama &middot; NIPP &middot; Jabatan &mdash; sumber data untuk kolom tanda tangan di semua tab Form Perintah Langsir. Tersimpan ke repo GitHub <code>${PEGAWAI_REPO_NAME}</code>.</div>
+          <div class="sub">Nama &middot; NIPP &middot; Jabatan &mdash; sumber data untuk kolom tanda tangan di semua tab Form Perintah Langsir. <b>Simpan Lokal</b>: hanya di perangkat ini. <b>Simpan Global</b>: ke repo <code>${PEGAWAI_REPO_NAME}</code>, dipakai semua perangkat.</div>
         </div>
       </div>
 
@@ -2670,8 +2695,8 @@ function pegawaiRenderShell(){
       <div class="pg-card" id="pgTokenCard" style="display:none;">
         <h2>Token GitHub</h2>
         <p class="pg-hint">
-          Token disimpan di browser ini saja (localStorage), tidak dikirim ke server manapun selain langsung ke GitHub.
-          Token dari repo lain (mis. repo inputpegawai yang lama) tidak berlaku di sini -- buat token baru yang hanya mencakup repo ini.
+          Tanpa input token, Anda hanya bisa Simpan Lokal di perangkat saat ini.
+          Jika ingin nama yang Anda input tersimpan secara global, mintalah kode token ke 53595@kai.id.
         </p>
         <div class="pg-token-row">
           <input type="password" id="pgInpToken" placeholder="github_pat_...">
@@ -2691,7 +2716,7 @@ function pegawaiRenderShell(){
 
       <div class="pg-card">
         <h2>Tambah Satu Data</h2>
-        <p class="pg-hint">Isi salah satu dulu (NIPP atau Nama), sisanya bisa menyusul &mdash; lalu lengkapi jabatan dan simpan.</p>
+        <p class="pg-hint">Isi salah satu dulu (NIPP atau Nama), sisanya bisa menyusul &mdash; lalu lengkapi jabatan dan klik <b>Simpan Lokal</b>.</p>
         <div class="pg-form-grid">
           <div>
             <label class="pg-field-label">NIPP</label>
@@ -2709,7 +2734,7 @@ function pegawaiRenderShell(){
             </div>
           </div>
           <div>
-            <button type="button" id="pgBtnTambahSatu">Tambah</button>
+            <button type="button" id="pgBtnTambahSatu">Simpan Lokal</button>
           </div>
         </div>
       </div>
@@ -2719,15 +2744,27 @@ function pegawaiRenderShell(){
         <p class="pg-hint">
           Paste banyak baris sekaligus, format <b>NIPP</b> [tab/koma] <b>NAMA</b> [tab/koma] <b>JABATAN</b> per baris
           (bisa langsung copy-paste dari Excel/Spreadsheet). Baris pertama boleh berupa header &mdash; otomatis dilewati.
-          Jabatan yang belum dikenal otomatis ditambahkan ke daftar jabatan.
+          Jabatan yang belum dikenal otomatis ditambahkan ke daftar jabatan. Klik <b>Simpan Lokal</b> untuk menyimpan semua baris sekaligus.
         </p>
         <textarea id="pgInpMassal" rows="8" placeholder="NIPP	NAMA	JABATAN
 NIPP	NAMA	JABATAN
 NIPP	NAMA	JABATAN
 NIPP	NAMA	JABATAN"></textarea>
         <div class="pg-actions-row">
-          <button type="button" id="pgBtnProsesMassal">Proses &amp; Tambahkan</button>
+          <button type="button" id="pgBtnProsesMassal">Simpan Lokal</button>
           <span class="pg-count-pill" id="pgMassalPreviewCount"></span>
+        </div>
+      </div>
+
+      <div class="pg-card">
+        <h2>Simpan Global</h2>
+        <p class="pg-hint">
+          <b>Simpan Lokal</b> hanya menyimpan di perangkat ini. Klik <b>Simpan Global</b> agar daftar nama tersimpan di repo
+          <code>${PEGAWAI_REPO_NAME}</code> dan dipakai oleh kolom tanda tangan di semua perangkat (butuh token).
+        </p>
+        <div class="pg-actions-row">
+          <button type="button" id="pgBtnSimpanGithub" class="pg-success">Simpan Global</button>
+          <button type="button" id="pgBtnMuatUlang" class="pg-ghost">Muat Ulang Global</button>
         </div>
       </div>
 
@@ -2751,7 +2788,7 @@ NIPP	NAMA	JABATAN"></textarea>
         <h2>Export / Import (cadangan pribadi)</h2>
         <p class="pg-hint">
           Simpan salinan data ke file di perangkatmu sebagai jaring pengaman pribadi &mdash; berguna kalau suatu saat
-          data di GitHub perlu dipulihkan. Ini terpisah dari "Simpan ke GitHub" di bawah; export/import TIDAK otomatis
+          data global perlu dipulihkan. Ini terpisah dari Simpan Lokal dan Simpan Global; export/import TIDAK otomatis
           mengirim apapun ke GitHub.
         </p>
         <div class="pg-actions-row">
@@ -2761,14 +2798,6 @@ NIPP	NAMA	JABATAN"></textarea>
         </div>
       </div>
 
-      <div class="pg-card">
-        <h2>Simpan ke GitHub</h2>
-        <p class="pg-hint">Perubahan di atas baru tersimpan di browser ini. Klik tombol di bawah untuk commit ke repo <code>${PEGAWAI_REPO_NAME}</code> supaya langsung dipakai oleh kolom tanda tangan di semua tab.</p>
-        <div class="pg-actions-row">
-          <button type="button" id="pgBtnSimpanGithub" class="pg-success">Simpan ke GitHub</button>
-          <button type="button" id="pgBtnMuatUlang" class="pg-ghost">Muat ulang dari GitHub</button>
-        </div>
-      </div>
     </div>
     <div class="pg-toast-stack" id="pgToastStack"></div>
   `;
@@ -2782,7 +2811,24 @@ function pegawaiToast(msg, type){
   setTimeout(()=>el.remove(), 4200);
 }
 function pegawaiGetToken(){ return localStorage.getItem(PEGAWAI_LS_TOKEN_KEY) || ""; }
-function pegawaiMarkDirty(){ pegawaiDirty = true; pegawaiUpdateStatusBar(); }
+// Simpan Lokal: daftar nama disimpan di browser perangkat ini (tahan tutup/muat ulang halaman).
+// "dirty" = ada perubahan lokal yang belum di-Simpan Global.
+function pegawaiSaveLocal(){
+  try{ localStorage.setItem(PEGAWAI_LS_DATA_KEY, JSON.stringify({ state: pegawaiState, dirty: pegawaiDirty })); }catch(e){}
+}
+function pegawaiReadLocal(){
+  try{
+    const r = JSON.parse(localStorage.getItem(PEGAWAI_LS_DATA_KEY) || "null");
+    if(r && r.state && Array.isArray(r.state.orang)) return r;
+  }catch(e){}
+  return null;
+}
+function pegawaiMarkDirty(){
+  pegawaiDirty = true;
+  pegawaiSaveLocal();
+  pegawaiUpdateStatusBar();
+  pegawaiSyncIntoTTD(); // saran nama di kolom tanda tangan langsung ikut berubah
+}
 
 function pegawaiUpdateStatusBar(){
   const dot = document.getElementById("pgStatusDot");
@@ -2791,16 +2837,16 @@ function pegawaiUpdateStatusBar(){
   const token = pegawaiGetToken();
   if(!token){
     dot.className = "pg-status-dot";
-    msg.textContent = "Belum ada token GitHub -- data hanya tersimpan di browser ini sampai token diatur.";
+    msg.textContent = "Tanpa token: hanya Simpan Lokal yang tersedia. Data tersimpan di perangkat ini saja.";
     return;
   }
   if(pegawaiDirty){
     dot.className = "pg-status-dot error";
-    msg.textContent = "Ada perubahan yang belum disimpan ke GitHub. Klik \"Simpan ke GitHub\" di bawah.";
+    msg.textContent = "Ada perubahan yang baru Simpan Lokal. Klik \"Simpan Global\" agar berlaku di semua perangkat.";
     return;
   }
   dot.className = "pg-status-dot connected";
-  msg.textContent = "Token tersedia. Data sinkron dengan GitHub.";
+  msg.textContent = "Token tersedia. Data lokal dan global sama.";
 }
 
 function pegawaiRenderJabatanOptions(){
@@ -2851,7 +2897,7 @@ function pegawaiRenderTable(){
   document.getElementById("pgTotalCount").textContent = `(${pegawaiState.orang.length} total)`;
 
   if(rows.length === 0){
-    wrap.innerHTML = `<div class="pg-empty-state">Belum ada data yang cocok. Tambahkan lewat form di atas.</div>`;
+    wrap.innerHTML = `<div class="pg-empty-state">Belum ada data yang cocok. Isi lewat form di atas lalu klik Simpan Lokal.</div>`;
     return;
   }
 
@@ -2905,7 +2951,7 @@ function pegawaiWireEvents(){
     pegawaiRenderJabatanOptions();
     document.getElementById("pgInpJabatan").value = trimmed;
     pegawaiMarkDirty();
-    pegawaiToast(`Jabatan "${trimmed}" ditambahkan.`, "success");
+    pegawaiToast(`Jabatan "${trimmed}" tersimpan lokal.`, "success");
   });
 
   document.getElementById("pgBtnTambahSatu").addEventListener("click", ()=>{
@@ -2927,7 +2973,7 @@ function pegawaiWireEvents(){
     document.getElementById("pgInpNama").value = "";
     pegawaiMarkDirty();
     pegawaiRenderTable();
-    pegawaiToast("Ditambahkan.", "success");
+    pegawaiToast("Tersimpan lokal.", "success");
   });
 
   document.getElementById("pgInpMassal").addEventListener("input", ()=>{
@@ -2968,7 +3014,7 @@ function pegawaiWireEvents(){
     document.getElementById("pgInpMassal").value = "";
     document.getElementById("pgMassalPreviewCount").textContent = "";
 
-    let msg = `${added} data ditambahkan, ${updated} diperbarui`;
+    let msg = `Tersimpan lokal: ${added} data baru, ${updated} diperbarui`;
     if(skipped) msg += `, ${skipped} baris dilewati (format tidak dikenali)`;
     if(jabatanBaru.length) msg += `. Jabatan baru: ${jabatanBaru.join(", ")}`;
     pegawaiToast(msg, "success");
@@ -2989,7 +3035,7 @@ function pegawaiWireEvents(){
       pegawaiState.orang.splice(idx, 1);
       pegawaiMarkDirty();
       pegawaiRenderTable();
-      pegawaiToast("Data dihapus.");
+      pegawaiToast("Data dihapus dari penyimpanan lokal.");
       return;
     }
 
@@ -3006,17 +3052,17 @@ function pegawaiWireEvents(){
       }
       pegawaiMarkDirty();
       pegawaiRenderTable();
-      pegawaiToast("Data diperbarui.", "success");
+      pegawaiToast("Perubahan tersimpan lokal.", "success");
     }
   });
 
   document.getElementById("pgBtnHapusSemua").addEventListener("click", ()=>{
     if(pegawaiState.orang.length === 0) return;
-    if(!confirm(`Hapus SEMUA ${pegawaiState.orang.length} data? Tindakan ini tidak bisa dibatalkan kecuali belum disimpan ke GitHub.`)) return;
+    if(!confirm(`Hapus SEMUA ${pegawaiState.orang.length} data? Tindakan ini tidak bisa dibatalkan kecuali belum di-Simpan Global.`)) return;
     pegawaiState.orang = [];
     pegawaiMarkDirty();
     pegawaiRenderTable();
-    pegawaiToast("Semua data dihapus dari tampilan lokal.");
+    pegawaiToast("Semua data dihapus dari penyimpanan lokal.");
   });
 
   document.getElementById("pgDaftarDataHead").addEventListener("click", ()=>{
@@ -3042,8 +3088,8 @@ function pegawaiWireEvents(){
 
   document.getElementById("pgBtnSimpanGithub").addEventListener("click", pegawaiSaveToGithub);
   document.getElementById("pgBtnMuatUlang").addEventListener("click", ()=>{
-    if(pegawaiDirty && !confirm("Ada perubahan lokal yang belum disimpan ke GitHub. Muat ulang akan menimpa perubahan itu. Lanjutkan?")) return;
-    pegawaiLoadFromGithub();
+    if(pegawaiDirty && !confirm("Ada perubahan Simpan Lokal yang belum di-Simpan Global. Muat Ulang Global akan menimpa perubahan itu. Lanjutkan?")) return;
+    pegawaiLoadFromGithub(true);
   });
 }
 
@@ -3068,7 +3114,7 @@ function pegawaiImportFromFile(file){
     try{
       const parsed = JSON.parse(ev.target.result);
       if(!parsed || !Array.isArray(parsed.orang)){ throw new Error("format tidak sesuai (tidak ada 'orang')"); }
-      if(!confirm(`Import akan MENGGANTI seluruh data yang sedang tampil (${pegawaiState.orang.length} data) dengan isi file ini (${parsed.orang.length} data). Perubahan ini belum tersimpan ke GitHub sampai kamu klik "Simpan ke GitHub". Lanjutkan?`)) return;
+      if(!confirm(`Import akan MENGGANTI seluruh data yang sedang tampil (${pegawaiState.orang.length} data) dengan isi file ini (${parsed.orang.length} data). Perubahan ini tersimpan lokal dan baru berlaku di semua perangkat setelah kamu klik "Simpan Global". Lanjutkan?`)) return;
       pegawaiState = {
         jabatan: Array.isArray(parsed.jabatan) && parsed.jabatan.length ? parsed.jabatan : ["PLR","PLR DIPO","SCHOWING","MASINIS","PPKA"],
         orang: parsed.orang
@@ -3076,7 +3122,7 @@ function pegawaiImportFromFile(file){
       pegawaiRenderJabatanOptions();
       pegawaiRenderTable();
       pegawaiMarkDirty();
-      pegawaiToast(`${parsed.orang.length} data berhasil di-import dari file. Klik "Simpan ke GitHub" untuk menyimpannya secara permanen.`, "success");
+      pegawaiToast(`${parsed.orang.length} data berhasil di-import dari file. Data tersimpan lokal. Klik "Simpan Global" agar berlaku di semua perangkat.`, "success");
     }catch(err){
       pegawaiToast("Gagal membaca file JSON: " + err.message, "error");
     }
@@ -3084,7 +3130,7 @@ function pegawaiImportFromFile(file){
   reader.readAsText(file);
 }
 
-async function pegawaiLoadFromGithub(){
+async function pegawaiLoadFromGithub(force){
   const token = pegawaiGetToken();
   const url = `https://api.github.com/repos/${PEGAWAI_REPO_OWNER}/${PEGAWAI_REPO_NAME}/contents/${PEGAWAI_DATA_PATH}`;
   try{
@@ -3092,12 +3138,12 @@ async function pegawaiLoadFromGithub(){
       headers: token ? { "Authorization": `Bearer ${token}`, "Accept":"application/vnd.github+json" } : { "Accept":"application/vnd.github+json" }
     });
     if(res.status === 404){
-      pegawaiToast("data.json belum ada di repo -- akan dibuat saat pertama kali Simpan ke GitHub.", "");
+      pegawaiToast("data.json belum ada di repo -- akan dibuat saat pertama kali Simpan Global.", "");
       pegawaiSha = null;
       return;
     }
     if(!res.ok){
-      pegawaiToast(`Gagal memuat dari GitHub (${res.status}). Memakai data lokal.`, "error");
+      pegawaiToast(`Gagal memuat data global (${res.status}). Memakai data lokal.`, "error");
       return;
     }
     const json = await res.json();
@@ -3105,24 +3151,31 @@ async function pegawaiLoadFromGithub(){
     const content = decodeURIComponent(escape(atob(json.content)));
     const parsed = JSON.parse(content);
     if(parsed && Array.isArray(parsed.orang)){
+      if(!force && pegawaiDirty){
+        // Ada perubahan Simpan Lokal yang belum dikirim global -- jangan ditimpa.
+        pegawaiUpdateStatusBar();
+        pegawaiToast("Ada perubahan Simpan Lokal yang belum di-Simpan Global. Data lokal dipertahankan.", "");
+        return;
+      }
       pegawaiState = parsed;
       pegawaiDirty = false;
+      pegawaiSaveLocal();
       pegawaiRenderJabatanOptions();
       pegawaiRenderTable();
       pegawaiUpdateStatusBar();
-      pegawaiToast("Data dimuat dari GitHub.", "success");
+      pegawaiToast("Data global dimuat.", "success");
       // data pegawai baru juga relevan utk kolom tanda tangan form langsir -- refresh juga.
       pegawaiSyncIntoTTD();
     }
   }catch(e){
-    pegawaiToast("Gagal terhubung ke GitHub. Memakai data lokal (browser ini).", "error");
+    pegawaiToast("Gagal terhubung ke penyimpanan global. Memakai data lokal (perangkat ini).", "error");
   }
 }
 
 async function pegawaiSaveToGithub(){
   const token = pegawaiGetToken();
   if(!token){
-    pegawaiToast("Belum ada token GitHub. Klik \"Atur token\" dulu.", "error");
+    pegawaiToast("Simpan Global butuh token. Klik \"Atur token\" dulu, atau pakai Simpan Lokal.", "error");
     document.getElementById("pgTokenCard").style.display = "block";
     return;
   }
@@ -3154,14 +3207,15 @@ async function pegawaiSaveToGithub(){
     const json = await res.json();
     pegawaiSha = json.content ? json.content.sha : pegawaiSha;
     pegawaiDirty = false;
+    pegawaiSaveLocal();
     pegawaiUpdateStatusBar();
-    pegawaiToast("Tersimpan ke GitHub.", "success");
+    pegawaiToast("Tersimpan global.", "success");
     pegawaiSyncIntoTTD();
   }catch(e){
-    pegawaiToast("Gagal menyimpan ke GitHub: " + e.message, "error");
+    pegawaiToast("Gagal Simpan Global: " + e.message, "error");
   }finally{
     btn.disabled = false;
-    btn.textContent = "Simpan ke GitHub";
+    btn.textContent = "Simpan Global";
   }
 }
 
