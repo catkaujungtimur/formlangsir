@@ -986,7 +986,8 @@ const TTD_FALLBACK = {
   "A FADLI": "53595",
 };
 let TTD = { ...TTD_FALLBACK };
-const TTD_DATA_URL = "https://catkaujungtimur.github.io/inputpegawai/data.json";
+// data.json berada satu folder dengan index.html (repo formlangsir), jadi cukup alamat relatif.
+const TTD_DATA_URL = "data.json";
 
 const DEFAULT_FOOTNOTE =
 `"KEC LANGSIR MAX 30 KM/JAM" (LANGSIR MELEWATI PERON/DI JALUR PUTAR/DI JALUR BONGKAR MAX 5 KM/JAM)
@@ -2613,15 +2614,23 @@ async function loadTTDFromGithub(){
 }
 
 /* ============== TAB: INPUT PEGAWAI ============== */
-// Panel ini adalah versi terintegrasi dari halaman inputpegawai yang berdiri sendiri
-// (https://catkaujungtimur.github.io/inputpegawai/). Keduanya membaca & menulis ke
-// repo GitHub yang SAMA (lihat PEGAWAI_REPO_OWNER/NAME di bawah), jadi data yang
+// Panel ini menggantikan halaman inputpegawai yang dulu berdiri sendiri. Data pegawai
+// kini disimpan di repo yang sama dengan halaman ini (lihat PEGAWAI_REPO_OWNER/NAME di bawah), jadi data yang
 // diisi dari sini atau dari halaman terpisah itu akan selalu sinkron satu sama lain.
 // Token GitHub TIDAK dibagi otomatis antara situs ini dan halaman terpisah itu
 // (beda origin/domain), jadi token perlu disimpan lagi di sini secara terpisah.
 
-const PEGAWAI_REPO_OWNER = "catkaujungtimur";
-const PEGAWAI_REPO_NAME = "inputpegawai";
+// Pemilik & nama repo dideteksi dari alamat halaman (…github.io/<repo>/), jadi tidak ikut rusak
+// kalau repo diganti nama. Jika dibuka dari tempat lain (mis. komputer lokal) dipakai nilai bawaan.
+const PEGAWAI_REPO_FALLBACK = { owner: "catkaujungtimur", name: "formlangsir" };
+const PEGAWAI_REPO = (function(){
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  const seg = (location.pathname.split("/")[1] || "");
+  if(m && seg && seg.indexOf(".") === -1) return { owner: m[1], name: seg };
+  return PEGAWAI_REPO_FALLBACK;
+})();
+const PEGAWAI_REPO_OWNER = PEGAWAI_REPO.owner;
+const PEGAWAI_REPO_NAME = PEGAWAI_REPO.name;
 const PEGAWAI_DATA_PATH = "data.json";
 const PEGAWAI_LS_TOKEN_KEY = "inputpegawai_pat_v1_embedded";
 
@@ -2648,7 +2657,7 @@ function pegawaiRenderShell(){
       <div class="toolbar">
         <div>
           <h1>Input Data Pegawai</h1>
-          <div class="sub">Nama &middot; NIPP &middot; Jabatan &mdash; sumber data untuk kolom tanda tangan di semua tab Form Perintah Langsir. Tersimpan ke repo GitHub <code>${PEGAWAI_REPO_NAME}</code>, sinkron dengan halaman input terpisah.</div>
+          <div class="sub">Nama &middot; NIPP &middot; Jabatan &mdash; sumber data untuk kolom tanda tangan di semua tab Form Perintah Langsir. Tersimpan ke repo GitHub <code>${PEGAWAI_REPO_NAME}</code>.</div>
         </div>
       </div>
 
@@ -2662,7 +2671,7 @@ function pegawaiRenderShell(){
         <h2>Token GitHub</h2>
         <p class="pg-hint">
           Token disimpan di browser ini saja (localStorage), tidak dikirim ke server manapun selain langsung ke GitHub.
-          Token yang sudah dipakai di halaman inputpegawai terpisah TIDAK otomatis ikut di sini -- perlu dipaste ulang sekali.
+          Token dari repo lain (mis. repo inputpegawai yang lama) tidak berlaku di sini -- buat token baru yang hanya mencakup repo ini.
         </p>
         <div class="pg-token-row">
           <input type="password" id="pgInpToken" placeholder="github_pat_...">
